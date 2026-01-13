@@ -8,6 +8,11 @@ import Support from './pages/Support.jsx';
 import Profile from './pages/Profile.jsx';
 import ModLog from './pages/ModLog.jsx';
 import EditProfile from './pages/EditProfile.jsx';
+import Login from './pages/Login.jsx';
+import Messages from './pages/Messages.jsx';
+import AdminPanel from './pages/AdminPanel.jsx';
+import Layout from './Layout.jsx';
+import AuthCallback from './pages/AuthCallback.jsx';
 
 export const PAGES = {
   home: Home,
@@ -20,9 +25,15 @@ export const PAGES = {
   profile: Profile,
   modlog: ModLog,
   "edit-profile": EditProfile,
+  login: Login,
+  messages: Messages,
+  admin: AdminPanel,
+  'auth/callback': AuthCallback,
 };
 
 export const pagesConfig = {
   Pages: PAGES,
   mainPage: "home",
+  Layout: Layout,
 };
+

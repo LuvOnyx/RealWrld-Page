@@ -1,13 +1,249 @@
-import { createClient } from "@base44/sdk";
-import { appParams } from "@/lib/app-params.js";
+import axios from 'axios';
 
-const { appId, token, functionsVersion, appBaseUrl, backendUrl } = appParams;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-export const base44 = createClient({
-  appId,
-  token,
-  functionsVersion,
-  serverUrl: backendUrl, // e.g. "https://base44.app"
-  requiresAuth: false,
-  appBaseUrl,
+// Create axios instance with auth interceptor
+const api = axios.create({
+  baseURL: API_URL,
+  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true
 });
+
+// Add auth token to requests
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Handle auth errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Auth helpers
+const auth = {
+  isAuthenticated: async () => {
+    const token = localStorage.getItem('token');
+    const user = localStorage.getItem('user');
+    return !!(token && user);
+  },
+  me: async () => {
+    const user = localStorage.getItem('user');
+    if (!user) return null;
+    try {
+      return JSON.parse(user);
+    } catch {
+      return null;
+    }
+  },
+  updateMe: async (data) => {
+    const response = await api.patch('/auth/update-profile', data);
+    localStorage.setItem('user', JSON.stringify(response.data));
+    return response.data;
+  }
+};
+
+// Forum Posts API
+const ForumPost = {
+  list: async (sort = '-createdAt', category = 'all', page = 1, limit = 20) => {
+    const response = await api.get('/posts', {
+      params: { sort, category, page, limit }
+    });
+    return response.data.posts;
+  },
+
+  get: async (id) => {
+    const response = await api.get(`/posts/${id}`);
+    return response.data;
+  },
+
+  create: async (data) => {
+    const response = await api.post('/posts', data);
+    return response.data;
+  },
+
+  update: async (id, data) => {
+    const response = await api.patch(`/posts/${id}`, data);
+    return response.data;
+  },
+
+  delete: async (id) => {
+    const response = await api.delete(`/posts/${id}`);
+    return response.data;
+  },
+
+  like: async (id) => {
+    const response = await api.post(`/posts/${id}/like`);
+    return response.data;
+  },
+
+  heart: async (id) => {
+    const response = await api.post(`/posts/${id}/heart`);
+    return response.data;
+  },
+
+  retweet: async (id) => {
+    const response = await api.post(`/posts/${id}/retweet`);
+    return response.data;
+  },
+
+  pin: async (id) => {
+    const response = await api.patch(`/posts/${id}/pin`);
+    return response.data;
+  },
+
+  lock: async (id) => {
+    const response = await api.patch(`/posts/${id}/lock`);
+    return response.data;
+  },
+
+  getUserPosts: async (userId, page = 1, limit = 10) => {
+    const response = await api.get(`/posts/user/${userId}`, {
+      params: { page, limit }
+    });
+    return response.data;
+  }
+};
+
+// Replies/Comments API
+const Reply = {
+  list: async (postId, page = 1, limit = 50) => {
+    const response = await api.get(`/replies/post/${postId}`, {
+      params: { page, limit }
+    });
+    return response.data.replies;
+  },
+
+  create: async (postId, content, parentReplyId = null) => {
+    const response = await api.post(`/replies/post/${postId}`, {
+      content,
+      parentReplyId
+    });
+    return response.data;
+  },
+
+  update: async (id, content) => {
+    const response = await api.patch(`/replies/${id}`, { content });
+    return response.data;
+  },
+
+  delete: async (id) => {
+    const response = await api.delete(`/replies/${id}`);
+    return response.data;
+  },
+
+  like: async (id) => {
+    const response = await api.post(`/replies/${id}/like`);
+    return response.data;
+  }
+};
+
+// Categories API
+const ForumCategory = {
+  list: async () => {
+    const response = await api.get('/categories');
+    return response.data;
+  },
+
+  get: async (slug) => {
+    const response = await api.get(`/categories/${slug}`);
+    return response.data;
+  },
+
+  create: async (data) => {
+    const response = await api.post('/categories', data);
+    return response.data;
+  },
+
+  update: async (id, data) => {
+    const response = await api.patch(`/categories/${id}`, data);
+    return response.data;
+  },
+
+  delete: async (id) => {
+    const response = await api.delete(`/categories/${id}`);
+    return response.data;
+  },
+
+  seed: async () => {
+    const response = await api.post('/categories/seed');
+    return response.data;
+  }
+};
+
+// Notifications API
+const Notification = {
+  list: async (page = 1, limit = 20, unreadOnly = false) => {
+    const response = await api.get('/notifications', {
+      params: { page, limit, unreadOnly }
+    });
+    return response.data;
+  },
+
+  filter: async (params = {}) => {
+    const response = await api.get('/notifications', { params });
+    return response.data.notifications;
+  },
+
+  markRead: async (id) => {
+    const response = await api.patch(`/notifications/${id}/read`);
+    return response.data;
+  },
+
+  markAllRead: async () => {
+    const response = await api.post('/notifications/read-all');
+    return response.data;
+  },
+
+  delete: async (id) => {
+    const response = await api.delete(`/notifications/${id}`);
+    return response.data;
+  },
+
+  update: async (id, data) => {
+    // For marking as read
+    return Notification.markRead(id);
+  },
+
+  create: async (data) => {
+    // Notifications are created server-side only
+    return data;
+  }
+};
+
+// Moderation Log API (stub for compatibility)
+const ModerationLog = {
+  filter: async () => [],
+  create: async (data) => data
+};
+
+// App Logs (stub for compatibility)
+const appLogs = {
+  logUserInApp: async () => { }
+};
+
+// Export the base44-compatible interface
+export const base44 = {
+  auth,
+  entities: {
+    ForumPost,
+    Reply,
+    ForumCategory,
+    Notification,
+    ModerationLog
+  },
+  appLogs
+};
+
+export default base44;

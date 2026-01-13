@@ -1,94 +1,396 @@
-import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import NeonButton from "@/components/ui/NeonButton";
 import GlassCard from "@/components/ui/GlassCard";
 import NotificationBell from "@/components/notifications/NotificationBell";
-import { User, LogOut, Crown, MessageSquare, Clock } from "lucide-react";
-import { Link } from "react-router-dom";
+import RankBadge from "@/components/ui/RankBadge";
+import { User, LogOut, Crown, MessageSquare, Clock, Settings, AlertCircle, Mail, Zap, TrendingUp, Trophy, Sparkles } from "lucide-react";
 import { createPageUrl } from "@/utils";
+import { motion, AnimatePresence } from "framer-motion";
+import axios from "axios";
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const api = axios.create({
+  baseURL: `${API_URL}/api`,
+  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 export default function AuthSidebar() {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Get unread message count
+  const { data: messageCountData } = useQuery({
+    queryKey: ['unreadMessages', user?.id],
+    queryFn: async () => {
+      const response = await api.get('/messages/unread-count');
+      return response.data;
+    },
+    enabled: !!user,
+    refetchInterval: 30000
+  });
+
+  const unreadMessages = messageCountData?.unreadCount || 0;
+
+  const checkAuth = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setUser(null);
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/api/auth/me`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          credentials: 'include'
+        });
+
+        if (response.ok) {
+          const userData = await response.json();
+          setUser(userData);
+          localStorage.setItem('user', JSON.stringify(userData));
+        } else if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setUser(null);
+        }
+      } catch (fetchError) {
+        console.error('Failed to validate token:', fetchError);
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+          try {
+            setUser(JSON.parse(storedUser));
+          } catch (e) { }
+        }
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     checkAuth();
-  }, []);
 
-  const checkAuth = async () => {
-    const isAuth = await base44.auth.isAuthenticated();
-    if (isAuth) {
-      const userData = await base44.auth.me();
-      setUser(userData);
-    }
-    setIsLoading(false);
-  };
+    // Listen for auth changes from other components (like EditProfile)
+    const handleAuthChange = (event) => {
+      if (event.detail?.user) {
+        setUser(event.detail.user);
+      }
+    };
 
-  const handleLogin = () => {
-    base44.auth.redirectToLogin();
-  };
+    window.addEventListener('auth-change', handleAuthChange);
+
+    const refreshInterval = setInterval(() => {
+      const token = localStorage.getItem('token');
+      if (token) checkAuth();
+    }, 5 * 60 * 1000);
+
+    return () => {
+      clearInterval(refreshInterval);
+      window.removeEventListener('auth-change', handleAuthChange);
+    };
+  }, [checkAuth]);
 
   const handleLogout = () => {
-    base44.auth.logout();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+    navigate('/home');
   };
 
   if (isLoading) {
     return (
       <aside className="fixed right-0 top-0 h-full w-72 z-40">
         <div className="h-full bg-gradient-to-b from-black/80 via-blue-950/20 to-black/80 backdrop-blur-2xl border-l border-white/5 p-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-32 rounded-xl bg-white/5" />
-            <div className="h-10 rounded-lg bg-white/5" />
-          </div>
+          {/* Logo skeleton */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mb-6 flex items-center justify-center"
+          >
+            <div className="h-10 w-36 rounded-lg bg-white/5 animate-pulse" />
+          </motion.div>
+
+          {/* Profile card skeleton */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="p-5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-4"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-xl bg-white/5 animate-pulse" />
+              <div className="flex-1 space-y-2">
+                <div className="h-5 w-28 rounded bg-white/5 animate-pulse" />
+                <div className="h-3 w-20 rounded bg-white/5 animate-pulse" />
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-white/5">
+              <div className="flex justify-between mb-2">
+                <div className="h-4 w-16 rounded bg-white/5 animate-pulse" />
+                <div className="h-3 w-12 rounded bg-white/5 animate-pulse" />
+              </div>
+              <div className="h-2 w-full rounded bg-white/5 animate-pulse" />
+            </div>
+          </motion.div>
+
+          {/* Nav skeleton */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mt-6 space-y-2"
+          >
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-12 rounded-xl bg-white/[0.02] border border-white/10 animate-pulse" />
+            ))}
+          </motion.div>
         </div>
       </aside>
     );
   }
 
   return (
-    <aside className="fixed right-0 top-0 h-full w-72 z-40 overflow-y-auto">
-      <div className="h-full bg-gradient-to-b from-black/80 via-blue-950/20 to-black/80 backdrop-blur-2xl border-l border-white/5 p-6">
-        {/* Notification Bell */}
+    <aside className="fixed right-0 top-0 h-full w-72 z-40 overflow-y-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+      <div className="min-h-full bg-gradient-to-b from-black/80 via-blue-950/20 to-black/80 backdrop-blur-2xl border-l border-white/5 p-6">
+        {/* Logo */}
+        <div className="mb-6 flex items-center justify-center">
+          <img
+            src="/src/assets/logo-icon.png"
+            alt="Real-Wrld"
+            className="w-12 h-12 object-contain"
+          />
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs text-red-400">{error}</p>
+              <button onClick={checkAuth} className="text-xs text-red-300 hover:text-red-200 underline mt-1">
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
         {user && (
           <div className="mb-6 flex justify-end">
             <NotificationBell user={user} />
           </div>
         )}
-        
+
         {user ? (
           <div className="space-y-6">
-            {/* User Profile Card */}
-            <GlassCard className="p-5" hover={false} glow>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="relative">
-                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center text-white font-bold text-xl shadow-lg">
-                    {user.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
+            {/* Enhanced Profile Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="relative"
+            >
+              <GlassCard className="p-0 overflow-hidden" hover={false} glow>
+                {/* Cover Image or Gradient Background */}
+                <div className="absolute inset-0 overflow-hidden">
+                  {/* Base: gradient fallback or cover image */}
+                  {user.cover_image ? (
+                    <img
+                      src={user.cover_image.startsWith('/api') ? API_URL + user.cover_image : user.cover_image}
+                      alt="Cover"
+                      className="absolute inset-0 w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div
+                      className="absolute inset-0"
+                      style={{ background: `linear-gradient(135deg, ${user.card_glow_color || '#8B5CF6'}20, transparent)` }}
+                    />
+                  )}
+                  {/* Overlay gradient for readability */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-transparent via-gray-900/50 to-gray-900/90" />
+
+                  {/* Glow color tint overlay - ON TOP of everything */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(135deg, ${user.card_glow_color || '#8B5CF6'}, ${user.card_glow_color || '#8B5CF6'}80 50%, transparent)`,
+                      opacity: user.glow_opacity ?? 0.7
+                    }}
+                  />
+
+                  {/* Animated neon glow orbs */}
+                  <motion.div
+                    className="absolute -top-20 -right-20 w-40 h-40 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle, ${user.card_glow_color || '#8B5CF6'}40, transparent 70%)`
+                    }}
+                    animate={{
+                      scale: [1, 1.3, 1],
+                      opacity: [0.4, 0.7, 0.4]
+                    }}
+                    transition={{ duration: 4, repeat: Infinity }}
+                  />
+                  <motion.div
+                    className="absolute -bottom-10 -left-10 w-32 h-32 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle, ${user.card_glow_color || '#8B5CF6'}30, transparent 70%)`
+                    }}
+                    animate={{
+                      scale: [1, 1.2, 1],
+                      opacity: [0.3, 0.6, 0.3]
+                    }}
+                    transition={{ duration: 5, repeat: Infinity, delay: 1 }}
+                  />
+                </div>
+
+                <div className="relative p-5">
+                  {/* Avatar with glow */}
+                  <div className="flex items-center gap-4 mb-4">
+                    <motion.div
+                      className="relative"
+                      whileHover={{ scale: 1.05 }}
+                    >
+                      <div
+                        className="w-16 h-16 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg overflow-hidden"
+                        style={{
+                          background: user.primaryRank?.gradientFrom
+                            ? `linear-gradient(135deg, ${user.primaryRank.gradientFrom}, ${user.primaryRank.gradientTo || user.primaryRank.color})`
+                            : user.primaryRank?.color
+                              ? `linear-gradient(135deg, ${user.primaryRank.color}, ${user.primaryRank.color}80)`
+                              : 'linear-gradient(135deg, #8B5CF6, #3B82F6)',
+                          boxShadow: user.primaryRank?.color
+                            ? `0 0 20px ${user.primaryRank.color}40`
+                            : '0 0 20px rgba(139, 92, 246, 0.4)'
+                        }}
+                      >
+                        {user.avatar ? (
+                          <img
+                            src={user.avatar.startsWith('/api') ? API_URL + user.avatar : user.avatar}
+                            alt={user.username}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span>{(user.username || user.email)?.[0]?.toUpperCase() || 'U'}</span>
+                        )}
+                      </div>
+                      {/* Online indicator */}
+                      <motion.div
+                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 border-2 border-gray-900"
+                        animate={{ scale: [1, 1.2, 1] }}
+                        transition={{ duration: 2, repeat: Infinity }}
+                      />
+                    </motion.div>
+
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-white truncate text-lg">
+                        {user.full_name || user.username || "User"}
+                      </h3>
+                      <p className="text-xs text-gray-400 truncate">@{user.username}</p>
+
+                      {/* Primary Rank Badge */}
+                      {user.primaryRank && (
+                        <div className="mt-1">
+                          <RankBadge rank={user.primaryRank} size="sm" />
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 border-2 border-gray-900 shadow-lg shadow-green-500/50" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-white truncate">{user.full_name || "User"}</h3>
-                  <p className="text-xs text-gray-400 truncate">{user.email}</p>
-                  <div className="flex items-center gap-1 mt-1">
-                    <Crown className="w-3 h-3 text-purple-400" />
-                    <span className="text-xs text-purple-400 font-medium capitalize">{user.role}</span>
+
+                  {/* All Ranks */}
+                  {user.ranks && user.ranks.length > 1 && (
+                    <div className="mb-4">
+                      <p className="text-xs text-gray-500 mb-2">All Ranks</p>
+                      <div className="flex flex-wrap gap-1">
+                        {user.ranks.map((rank) => (
+                          <RankBadge
+                            key={rank._id}
+                            rank={rank}
+                            size="sm"
+                            showName={false}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Level Progress */}
+                  <div className="mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-yellow-400" />
+                        <span className="text-sm font-medium text-white">
+                          Level {user.level || 1}
+                        </span>
+                      </div>
+                      <span className="text-xs text-gray-500">
+                        {user.xpProgress || 0}/{user.xpNeeded || 100} XP
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                      <motion.div
+                        className="h-full rounded-full bg-gradient-to-r from-purple-500 to-blue-500"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${user.xpPercentage || 0}%` }}
+                        transition={{ duration: 1, delay: 0.5 }}
+                      />
+                    </div>
+                    {/* Streak indicator */}
+                    {user.current_streak > 0 && (
+                      <div className="flex items-center gap-2 mt-2 text-xs">
+                        <span className="text-orange-400">🔥 {user.current_streak} day streak</span>
+                        {user.achievements_count > 0 && (
+                          <span className="text-purple-400">🏆 {user.achievements_count}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Stats Grid */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <motion.div
+                      className="text-center p-3 rounded-lg bg-white/5 border border-white/10"
+                      whileHover={{ scale: 1.02, borderColor: 'rgba(139, 92, 246, 0.3)' }}
+                    >
+                      <div className="flex items-center justify-center gap-1 mb-1">
+                        <MessageSquare className="w-4 h-4 text-purple-400" />
+                        <p className="text-xl font-bold text-white">{user.posts_count || 0}</p>
+                      </div>
+                      <p className="text-xs text-gray-500">Posts</p>
+                    </motion.div>
+                    <motion.div
+                      className="text-center p-3 rounded-lg bg-white/5 border border-white/10"
+                      whileHover={{ scale: 1.02, borderColor: 'rgba(59, 130, 246, 0.3)' }}
+                    >
+                      <div className="flex items-center justify-center gap-1 mb-1">
+                        <Zap className="w-4 h-4 text-blue-400" />
+                        <p className="text-xl font-bold text-white">{user.replies_count || 0}</p>
+                      </div>
+                      <p className="text-xs text-gray-500">Replies</p>
+                    </motion.div>
                   </div>
                 </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-3 pt-4 border-t border-white/10">
-                <div className="text-center">
-                  <p className="text-xl font-bold text-white">12</p>
-                  <p className="text-xs text-gray-500">Posts</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-xl font-bold text-white">48</p>
-                  <p className="text-xs text-gray-500">Replies</p>
-                </div>
-              </div>
-            </GlassCard>
+              </GlassCard>
+            </motion.div>
 
             {/* Quick Actions */}
             <div className="space-y-2">
@@ -98,8 +400,41 @@ export default function AuthSidebar() {
                   My Profile
                 </NeonButton>
               </Link>
-              <NeonButton 
-                variant="ghost" 
+              <Link to={createPageUrl("messages")}>
+                <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2 relative">
+                  <Mail className="w-4 h-4" />
+                  Messages
+                  {unreadMessages > 0 && (
+                    <motion.span
+                      className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[20px] bg-gradient-to-r from-purple-600 to-blue-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-lg"
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: "spring", stiffness: 500 }}
+                    >
+                      {unreadMessages > 99 ? '99+' : unreadMessages}
+                    </motion.span>
+                  )}
+                </NeonButton>
+              </Link>
+              <Link to={createPageUrl("edit-profile")}>
+                <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2">
+                  <Settings className="w-4 h-4" />
+                  Settings
+                </NeonButton>
+              </Link>
+
+              {/* Admin Panel Link */}
+              {(user.role === 'admin' || user.role === 'moderator') && (
+                <Link to={createPageUrl("admin")}>
+                  <NeonButton className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400">
+                    <Crown className="w-4 h-4" />
+                    Admin Panel
+                  </NeonButton>
+                </Link>
+              )}
+
+              <NeonButton
+                variant="ghost"
                 className="w-full flex items-center justify-center gap-2 text-red-400 hover:text-red-300"
                 onClick={handleLogout}
               >
@@ -110,27 +445,34 @@ export default function AuthSidebar() {
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Login Section */}
             <GlassCard className="p-6" hover={false} glow>
               <div className="text-center mb-6">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/30">
+                <motion.div
+                  className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/30"
+                  animate={{
+                    boxShadow: [
+                      '0 10px 40px rgba(139, 92, 246, 0.3)',
+                      '0 10px 40px rgba(139, 92, 246, 0.5)',
+                      '0 10px 40px rgba(139, 92, 246, 0.3)'
+                    ]
+                  }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
                   <User className="w-8 h-8 text-white" />
-                </div>
+                </motion.div>
                 <h3 className="text-lg font-bold text-white mb-1">Welcome Back</h3>
                 <p className="text-sm text-gray-400">Sign in to join the community</p>
               </div>
-              
-              <NeonButton 
-                onClick={handleLogin}
-                className="w-full"
-              >
+
+              <NeonButton onClick={() => navigate('/login')} className="w-full">
                 Sign In / Register
               </NeonButton>
             </GlassCard>
 
-            {/* Community Stats */}
             <GlassCard className="p-5" hover={false}>
-              <h4 className="text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">Community Stats</h4>
+              <h4 className="text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">
+                Community Stats
+              </h4>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -157,14 +499,23 @@ export default function AuthSidebar() {
 
         {/* Recent Activity */}
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">Recent Activity</h4>
+          <h4 className="text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider flex items-center gap-2">
+            <Sparkles className="w-4 h-4" />
+            Recent Activity
+          </h4>
           <div className="space-y-3">
             {[
               { user: "Marcus_RP", action: "created a new topic", time: "2m ago" },
               { user: "SkyWalker", action: "replied to a post", time: "5m ago" },
               { user: "NightRider", action: "joined the server", time: "12m ago" },
             ].map((activity, i) => (
-              <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-colors cursor-pointer">
+              <motion.div
+                key={i}
+                className="flex items-start gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.1 }}
+              >
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600/50 to-blue-500/50 flex items-center justify-center text-xs font-bold text-white shrink-0">
                   {activity.user[0]}
                 </div>
@@ -178,7 +529,7 @@ export default function AuthSidebar() {
                     {activity.time}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>

@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import GlassCard from "@/components/ui/GlassCard";
 import NeonButton from "@/components/ui/NeonButton";
 import { Input } from "@/components/ui/input";
@@ -18,6 +17,9 @@ import {
   Info
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const steps = [
   { id: 1, title: "Basic Info", description: "Your details" },
@@ -27,9 +29,14 @@ const steps = [
 ];
 
 export default function Apply() {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentStep, setCurrentStep] = useState(1);
+  const [existingApp, setExistingApp] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  
   const [formData, setFormData] = useState({
     discord_name: "",
     age: "",
@@ -39,47 +46,88 @@ export default function Apply() {
     why_join: "",
     rules_agreement: false
   });
-  const [submitted, setSubmitted] = useState(false);
-
-  const queryClient = useQueryClient();
 
   useEffect(() => {
-    checkAuth();
+    loadUserAndApplication();
   }, []);
 
-  const checkAuth = async () => {
-    const isAuth = await base44.auth.isAuthenticated();
-    if (isAuth) {
-      const userData = await base44.auth.me();
+  const loadUserAndApplication = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const storedUser = localStorage.getItem('user');
+
+      if (!token || !storedUser) {
+        setIsLoading(false);
+        return;
+      }
+
+      const userData = JSON.parse(storedUser);
       setUser(userData);
+
+      // Auto-populate Discord username if available from OAuth
+      if (userData.username && !formData.discord_name) {
+        setFormData(prev => ({
+          ...prev,
+          discord_name: userData.username
+        }));
+      }
+
+      // Check if user has existing application
+      const response = await fetch(`${API_URL}/api/applications/my-application`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        const app = await response.json();
+        if (app) {
+          setExistingApp(app);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
-
-  // Check if user already has an application
-  const { data: existingApp, isLoading: checkingApp } = useQuery({
-    queryKey: ['myApplication', user?.email],
-    queryFn: () => base44.entities.Application.filter({ created_by: user.email }),
-    enabled: !!user?.email
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Application.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['myApplication']);
-      setSubmitted(true);
-    }
-  });
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = () => {
-    createMutation.mutate({
-      ...formData,
-      age: parseInt(formData.age)
-    });
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+
+    try {
+      const token = localStorage.getItem('token');
+
+      const response = await fetch(`${API_URL}/api/applications/submit`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ...formData,
+          age: parseInt(formData.age)
+        })
+      });
+
+      if (response.ok) {
+        setSubmitted(true);
+        toast.success("Application submitted successfully!");
+      } else {
+        const error = await response.json();
+        toast.error(error.error || "Failed to submit application");
+      }
+    } catch (error) {
+      console.error('Submit failed:', error);
+      toast.error("Failed to submit application");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const nextStep = () => {
@@ -93,11 +141,12 @@ export default function Apply() {
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return formData.discord_name && formData.age && formData.timezone;
+        return formData.discord_name && formData.age && parseInt(formData.age) >= 16 && formData.timezone;
       case 2:
-        return formData.rp_experience;
+        return formData.rp_experience && formData.rp_experience.length >= 100;
       case 3:
-        return formData.character_backstory && formData.why_join;
+        return formData.character_backstory && formData.character_backstory.length >= 50 && 
+               formData.why_join && formData.why_join.length >= 50;
       case 4:
         return formData.rules_agreement;
       default:
@@ -105,7 +154,7 @@ export default function Apply() {
     }
   };
 
-  if (isLoading || checkingApp) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-96">
         <Loader2 className="w-8 h-8 text-purple-500 animate-spin" />
@@ -113,6 +162,7 @@ export default function Apply() {
     );
   }
 
+  // Not logged in
   if (!user) {
     return (
       <div className="max-w-2xl mx-auto">
@@ -125,7 +175,7 @@ export default function Apply() {
             Sign in to submit your application and join our community. 
             The application process takes about 5 minutes.
           </p>
-          <NeonButton onClick={() => base44.auth.redirectToLogin()}>
+          <NeonButton onClick={() => navigate('/login')}>
             Sign In to Apply
           </NeonButton>
         </GlassCard>
@@ -133,43 +183,83 @@ export default function Apply() {
     );
   }
 
-  if (existingApp?.length > 0) {
-    const app = existingApp[0];
+  // Has existing application
+  if (existingApp) {
     const statusConfig = {
-      pending: { icon: Clock, color: "text-yellow-400", bg: "from-yellow-600/20 to-orange-500/20", border: "border-yellow-500/30" },
-      approved: { icon: CheckCircle2, color: "text-green-400", bg: "from-green-600/20 to-emerald-500/20", border: "border-green-500/30" },
-      denied: { icon: AlertCircle, color: "text-red-400", bg: "from-red-600/20 to-rose-500/20", border: "border-red-500/30" },
-      interview: { icon: Star, color: "text-purple-400", bg: "from-purple-600/20 to-blue-500/20", border: "border-purple-500/30" }
+      pending: { 
+        icon: Clock, 
+        color: "text-yellow-400", 
+        bg: "from-yellow-600/20 to-orange-500/20", 
+        border: "border-yellow-500/30",
+        message: "Your application is being reviewed by our team. This usually takes 24-48 hours."
+      },
+      approved: { 
+        icon: CheckCircle2, 
+        color: "text-green-400", 
+        bg: "from-green-600/20 to-emerald-500/20", 
+        border: "border-green-500/30",
+        message: "Congratulations! Your application has been approved. Welcome to Real-Wrld!"
+      },
+      denied: { 
+        icon: AlertCircle, 
+        color: "text-red-400", 
+        bg: "from-red-600/20 to-rose-500/20", 
+        border: "border-red-500/30",
+        message: "Unfortunately, your application was not approved at this time. You may reapply after 30 days."
+      },
+      interview: { 
+        icon: Star, 
+        color: "text-purple-400", 
+        bg: "from-purple-600/20 to-blue-500/20", 
+        border: "border-purple-500/30",
+        message: "You've been selected for an interview! Check your Discord for details."
+      }
     };
-    const status = statusConfig[app.status] || statusConfig.pending;
+    
+    const status = statusConfig[existingApp.status] || statusConfig.pending;
     const StatusIcon = status.icon;
 
     return (
       <div className="max-w-2xl mx-auto">
-        <GlassCard className={`p-12 text-center bg-gradient-to-br ${status.bg} ${status.border}`} glow>
+        <GlassCard className={`p-12 text-center bg-gradient-to-br ${status.bg} border ${status.border}`} glow>
           <div className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${status.bg} border ${status.border} flex items-center justify-center mx-auto mb-6`}>
             <StatusIcon className={`w-10 h-10 ${status.color}`} />
           </div>
           <h1 className="text-3xl font-bold text-white mb-4">Application Status</h1>
-          <p className={`text-xl font-semibold ${status.color} mb-4 capitalize`}>{app.status}</p>
-          <p className="text-gray-400 max-w-md mx-auto">
-            {app.status === 'pending' && "Your application is being reviewed by our team. This usually takes 24-48 hours."}
-            {app.status === 'approved' && "Congratulations! Your application has been approved. Welcome to Real-Wrld!"}
-            {app.status === 'denied' && "Unfortunately, your application was not approved at this time. You may reapply after 30 days."}
-            {app.status === 'interview' && "You've been selected for an interview! Check your Discord for details."}
+          <p className={`text-xl font-semibold ${status.color} mb-4 capitalize`}>
+            {existingApp.status}
           </p>
-          {app.reviewer_notes && (
-            <div className="mt-6 p-4 bg-white/5 rounded-xl border border-white/10">
+          <p className="text-gray-400 max-w-md mx-auto mb-6">
+            {status.message}
+          </p>
+          
+          {existingApp.submitted_at && (
+            <p className="text-xs text-gray-500 mb-4">
+              Submitted on {new Date(existingApp.submitted_at).toLocaleDateString()}
+            </p>
+          )}
+
+          {existingApp.reviewer_notes && (
+            <div className="mt-6 p-4 bg-white/5 rounded-xl border border-white/10 text-left">
               <p className="text-sm text-gray-400">
-                <span className="text-white font-medium">Staff Notes:</span> {app.reviewer_notes}
+                <span className="text-white font-medium">Staff Notes:</span>
+                <br />
+                {existingApp.reviewer_notes}
               </p>
             </div>
           )}
+
+          <div className="mt-8">
+            <NeonButton variant="secondary" onClick={() => navigate('/home')}>
+              Back to Home
+            </NeonButton>
+          </div>
         </GlassCard>
       </div>
     );
   }
 
+  // Application submitted (just now)
   if (submitted) {
     return (
       <div className="max-w-2xl mx-auto">
@@ -179,20 +269,29 @@ export default function Apply() {
           transition={{ duration: 0.5 }}
         >
           <GlassCard className="p-12 text-center" glow>
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-500 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/30">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-green-600 to-emerald-500 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/30 animate-bounce">
               <CheckCircle2 className="w-10 h-10 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-white mb-4">Application Submitted!</h1>
-            <p className="text-gray-400 max-w-md mx-auto">
+            <p className="text-gray-400 max-w-md mx-auto mb-8">
               Thank you for applying to Real-Wrld! Our team will review your application within 24-48 hours. 
               You'll receive a notification on Discord once a decision has been made.
             </p>
+            <div className="flex gap-3 justify-center">
+              <NeonButton onClick={() => navigate('/home')}>
+                Back to Home
+              </NeonButton>
+              <NeonButton variant="secondary" onClick={() => navigate('/profile')}>
+                View Profile
+              </NeonButton>
+            </div>
           </GlassCard>
         </motion.div>
       </div>
     );
   }
 
+  // Application Form
   return (
     <div className="max-w-3xl mx-auto">
       {/* Header */}
@@ -256,29 +355,33 @@ export default function Apply() {
               
               <div className="space-y-4">
                 <div>
-                  <Label className="text-gray-300 mb-2 block">Discord Username</Label>
+                  <Label className="text-gray-300 mb-2 block">Discord Username *</Label>
                   <Input
                     value={formData.discord_name}
                     onChange={(e) => handleChange('discord_name', e.target.value)}
                     placeholder="Username#1234"
                     className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-purple-500"
                   />
+                  <p className="text-xs text-gray-500 mt-1">We'll use this to contact you</p>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-gray-300 mb-2 block">Age</Label>
+                    <Label className="text-gray-300 mb-2 block">Age *</Label>
                     <Input
                       type="number"
                       value={formData.age}
                       onChange={(e) => handleChange('age', e.target.value)}
-                      placeholder="18+"
+                      placeholder="16+"
                       min="16"
                       className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-purple-500"
                     />
+                    {formData.age && parseInt(formData.age) < 16 && (
+                      <p className="text-xs text-red-400 mt-1">Must be 16 or older</p>
+                    )}
                   </div>
                   <div>
-                    <Label className="text-gray-300 mb-2 block">Timezone</Label>
+                    <Label className="text-gray-300 mb-2 block">Timezone *</Label>
                     <Input
                       value={formData.timezone}
                       onChange={(e) => handleChange('timezone', e.target.value)}
@@ -310,7 +413,7 @@ export default function Apply() {
               <h2 className="text-xl font-bold text-white mb-6">Roleplay Experience</h2>
               
               <div>
-                <Label className="text-gray-300 mb-2 block">Previous RP Experience</Label>
+                <Label className="text-gray-300 mb-2 block">Previous RP Experience *</Label>
                 <Textarea
                   value={formData.rp_experience}
                   onChange={(e) => handleChange('rp_experience', e.target.value)}
@@ -318,7 +421,12 @@ export default function Apply() {
                   rows={6}
                   className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-purple-500 resize-none"
                 />
-                <p className="text-xs text-gray-500 mt-2">Minimum 100 characters</p>
+                <div className="flex justify-between items-center mt-2">
+                  <p className="text-xs text-gray-500">Minimum 100 characters</p>
+                  <p className={`text-xs ${formData.rp_experience.length >= 100 ? 'text-green-400' : 'text-gray-500'}`}>
+                    {formData.rp_experience.length}/100
+                  </p>
+                </div>
               </div>
             </motion.div>
           )}
@@ -335,7 +443,7 @@ export default function Apply() {
               <h2 className="text-xl font-bold text-white mb-6">Your Character & Motivation</h2>
               
               <div>
-                <Label className="text-gray-300 mb-2 block">Character Backstory</Label>
+                <Label className="text-gray-300 mb-2 block">Character Backstory *</Label>
                 <Textarea
                   value={formData.character_backstory}
                   onChange={(e) => handleChange('character_backstory', e.target.value)}
@@ -343,10 +451,16 @@ export default function Apply() {
                   rows={5}
                   className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-purple-500 resize-none"
                 />
+                <div className="flex justify-between items-center mt-2">
+                  <p className="text-xs text-gray-500">Minimum 50 characters</p>
+                  <p className={`text-xs ${formData.character_backstory.length >= 50 ? 'text-green-400' : 'text-gray-500'}`}>
+                    {formData.character_backstory.length}/50
+                  </p>
+                </div>
               </div>
 
               <div>
-                <Label className="text-gray-300 mb-2 block">Why Real-Wrld?</Label>
+                <Label className="text-gray-300 mb-2 block">Why Real-Wrld? *</Label>
                 <Textarea
                   value={formData.why_join}
                   onChange={(e) => handleChange('why_join', e.target.value)}
@@ -354,6 +468,12 @@ export default function Apply() {
                   rows={4}
                   className="bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-purple-500 resize-none"
                 />
+                <div className="flex justify-between items-center mt-2">
+                  <p className="text-xs text-gray-500">Minimum 50 characters</p>
+                  <p className={`text-xs ${formData.why_join.length >= 50 ? 'text-green-400' : 'text-gray-500'}`}>
+                    {formData.why_join.length}/50
+                  </p>
+                </div>
               </div>
             </motion.div>
           )}
@@ -391,11 +511,11 @@ export default function Apply() {
                   id="rules"
                   checked={formData.rules_agreement}
                   onCheckedChange={(checked) => handleChange('rules_agreement', checked)}
-                  className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-purple-600 data-[state=checked]:to-blue-500 border-white/20"
+                  className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-purple-600 data-[state=checked]:to-blue-500 border-white/20 mt-0.5"
                 />
                 <div>
                   <Label htmlFor="rules" className="text-gray-300 cursor-pointer">
-                    I have read and agree to the server rules
+                    I have read and agree to the server rules *
                   </Label>
                   <p className="text-xs text-gray-500 mt-1">
                     By checking this box, you confirm that you have read and understand our community guidelines.
@@ -429,9 +549,9 @@ export default function Apply() {
           ) : (
             <NeonButton
               onClick={handleSubmit}
-              disabled={!canProceed() || createMutation.isPending}
+              disabled={!canProceed() || isSubmitting}
             >
-              {createMutation.isPending ? (
+              {isSubmitting ? (
                 <>
                   <Loader2 className="inline mr-2 w-4 h-4 animate-spin" />
                   Submitting...
