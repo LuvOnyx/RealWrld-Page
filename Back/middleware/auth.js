@@ -29,7 +29,7 @@ export const authenticateToken = async (req, res, next) => {
 };
 
 // Helper function to generate OAuth callback redirect
-const generateOAuthRedirect = (user) => {
+const generateOAuthRedirect = (user, redirectUrl) => {
   const token = jwt.sign(
     { userId: user._id },
     process.env.JWT_SECRET,
@@ -50,9 +50,101 @@ const generateOAuthRedirect = (user) => {
     replies_count: user.replies_count || 0
   };
 
-  return `${process.env.FRONTEND_URL}/auth/callback?token=${token}&user=${encodeURIComponent(JSON.stringify(userData))}`;
+  const baseUrl = redirectUrl || process.env.FRONTEND_URL;
+  return `${baseUrl}/auth/callback?token=${token}&user=${encodeURIComponent(JSON.stringify(userData))}`;
 };
 
+// ... (registration and login routes remain unchanged)
+
+// Discord OAuth
+router.get('/discord', (req, res, next) => {
+  if (!process.env.DISCORD_CLIENT_ID) {
+    return res.status(503).json({ error: 'Discord OAuth not configured' });
+  }
+  
+  const state = req.query.redirect_url ? Buffer.from(JSON.stringify({ redirect_url: req.query.redirect_url })).toString('base64') : undefined;
+  
+  passport.authenticate('discord', { state })(req, res, next);
+});
+
+router.get('/discord/callback',
+  passport.authenticate('discord', {
+    session: false,
+    failureRedirect: `${process.env.FRONTEND_URL}/login?error=discord_auth_failed`
+  }),
+  (req, res) => {
+    let redirectUrl;
+    try {
+      if (req.query.state) {
+        const state = JSON.parse(Buffer.from(req.query.state, 'base64').toString());
+        redirectUrl = state.redirect_url;
+      }
+    } catch (e) {
+      console.error('Failed to parse state:', e);
+    }
+    res.redirect(generateOAuthRedirect(req.user, redirectUrl));
+  }
+);
+
+// Google OAuth
+router.get('/google', (req, res, next) => {
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ error: 'Google OAuth not configured' });
+  }
+  
+  const state = req.query.redirect_url ? Buffer.from(JSON.stringify({ redirect_url: req.query.redirect_url })).toString('base64') : undefined;
+
+  passport.authenticate('google', { scope: ['profile', 'email'], state })(req, res, next);
+});
+
+router.get('/google/callback',
+  passport.authenticate('google', {
+    session: false,
+    failureRedirect: `${process.env.FRONTEND_URL}/login?error=google_auth_failed`
+  }),
+  (req, res) => {
+    let redirectUrl;
+    try {
+      if (req.query.state) {
+        const state = JSON.parse(Buffer.from(req.query.state, 'base64').toString());
+        redirectUrl = state.redirect_url;
+      }
+    } catch (e) {
+      console.error('Failed to parse state:', e);
+    }
+    res.redirect(generateOAuthRedirect(req.user, redirectUrl));
+  }
+);
+
+// GitHub OAuth
+router.get('/github', (req, res, next) => {
+  if (!process.env.GITHUB_CLIENT_ID) {
+    return res.status(503).json({ error: 'GitHub OAuth not configured' });
+  }
+
+  const state = req.query.redirect_url ? Buffer.from(JSON.stringify({ redirect_url: req.query.redirect_url })).toString('base64') : undefined;
+
+  passport.authenticate('github', { scope: ['user:email'], state })(req, res, next);
+});
+
+router.get('/github/callback',
+  passport.authenticate('github', {
+    session: false,
+    failureRedirect: `${process.env.FRONTEND_URL}/login?error=github_auth_failed`
+  }),
+  (req, res) => {
+    let redirectUrl;
+    try {
+      if (req.query.state) {
+        const state = JSON.parse(Buffer.from(req.query.state, 'base64').toString());
+        redirectUrl = state.redirect_url;
+      }
+    } catch (e) {
+      console.error('Failed to parse state:', e);
+    }
+    res.redirect(generateOAuthRedirect(req.user, redirectUrl));
+  }
+);
 // LOCAL AUTH - Register
 router.post('/register', async (req, res) => {
   try {
@@ -193,59 +285,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Discord OAuth
-router.get('/discord', (req, res, next) => {
-  if (!process.env.DISCORD_CLIENT_ID) {
-    return res.status(503).json({ error: 'Discord OAuth not configured' });
-  }
-  passport.authenticate('discord')(req, res, next);
-});
 
-router.get('/discord/callback',
-  passport.authenticate('discord', {
-    session: false,
-    failureRedirect: `${process.env.FRONTEND_URL}/login?error=discord_auth_failed`
-  }),
-  (req, res) => {
-    res.redirect(generateOAuthRedirect(req.user));
-  }
-);
-
-// Google OAuth
-router.get('/google', (req, res, next) => {
-  if (!process.env.GOOGLE_CLIENT_ID) {
-    return res.status(503).json({ error: 'Google OAuth not configured' });
-  }
-  passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
-});
-
-router.get('/google/callback',
-  passport.authenticate('google', {
-    session: false,
-    failureRedirect: `${process.env.FRONTEND_URL}/login?error=google_auth_failed`
-  }),
-  (req, res) => {
-    res.redirect(generateOAuthRedirect(req.user));
-  }
-);
-
-// GitHub OAuth
-router.get('/github', (req, res, next) => {
-  if (!process.env.GITHUB_CLIENT_ID) {
-    return res.status(503).json({ error: 'GitHub OAuth not configured' });
-  }
-  passport.authenticate('github', { scope: ['user:email'] })(req, res, next);
-});
-
-router.get('/github/callback',
-  passport.authenticate('github', {
-    session: false,
-    failureRedirect: `${process.env.FRONTEND_URL}/login?error=github_auth_failed`
-  }),
-  (req, res) => {
-    res.redirect(generateOAuthRedirect(req.user));
-  }
-);
 
 // Get current user
 router.get('/me', authenticateToken, async (req, res) => {

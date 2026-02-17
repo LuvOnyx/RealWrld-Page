@@ -31,8 +31,9 @@ import { ClickableImage } from "@/components/ui/ImageViewer";
 import { FileAttachments } from "@/components/ui/FileUploader";
 import { ProfileHeaderSkeleton, PostCardSkeleton, ListSkeleton } from "@/components/ui/Skeletons";
 import EmptyState from "@/components/ui/EmptyState";
+import { useAuth } from "@/context/AuthContext";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -49,31 +50,27 @@ api.interceptors.request.use((config) => {
 });
 
 export default function Profile() {
+  const { user: authUser, loading: authLoading } = useAuth();
   const [currentUser, setCurrentUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('posts');
   const [searchParams] = useSearchParams();
 
   const profileId = searchParams.get('id');
-  const isOwnProfile = !profileId;
+  const isOwnProfile = !profileId || (authUser && authUser.id === profileId);
 
   useEffect(() => {
-    loadUserData();
-  }, []);
-
-  const loadUserData = () => {
-    const token = localStorage.getItem('token');
-    const storedUser = localStorage.getItem('user');
-    if (token && storedUser) {
-      try {
-        const userData = JSON.parse(storedUser);
-        setCurrentUser(userData);
-      } catch (e) {
-        console.error('Failed to parse user');
-      }
+    if (isOwnProfile) {
+      setCurrentUser(authUser);
+    } else if (profileId) {
+      // Fetch other user's profile
+      // For now, we don't have an endpoint for this in the provided code,
+      // but assuming there might be one or we need to handle it.
+      // If we only view own profile for now:
+      setCurrentUser(null); 
     }
-    setIsLoading(false);
-  };
+  }, [authUser, isOwnProfile, profileId]);
+
+  const isLoading = authLoading;
 
   // Get user's posts
   const { data: userPostsData = { posts: [] }, isLoading: loadingPosts } = useQuery({
@@ -183,7 +180,7 @@ export default function Profile() {
             {currentUser.cover_image ? (
               <img
                 src={currentUser.cover_image.startsWith('/api')
-                  ? `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${currentUser.cover_image}`
+                  ? `${import.meta.env.VITE_API_URL || 'https://digitalrizz.com'}${currentUser.cover_image}`
                   : currentUser.cover_image
                 }
                 alt="Cover"
@@ -216,11 +213,11 @@ export default function Profile() {
                 {currentUser.avatar ? (
                   <img
                     src={currentUser.avatar.startsWith('/api')
-                      ? `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${currentUser.avatar}`
+                      ? `${import.meta.env.VITE_API_URL || 'https://digitalrizz.com'}${currentUser.avatar}`
                       : currentUser.avatar
                     }
                     alt="Avatar"
-                    className="w-28 h-28 rounded-2xl object-cover border-4 border-gray-900 shadow-xl shadow-purple-500/20"
+                    className="w-28 h-28 rounded-2xl object-cover border-4 border-gray-900 shadow-xl shadow-purple-500/20 shrink-0"
                   />
                 ) : (
                   <div className="w-28 h-28 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center text-white font-bold text-4xl border-4 border-gray-900 shadow-xl">
@@ -328,12 +325,12 @@ export default function Profile() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
       >
-        <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+        <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10 overflow-x-auto no-scrollbar">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id
+              className={`flex-none sm:flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id
                 ? 'bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-white/5'
                 }`}

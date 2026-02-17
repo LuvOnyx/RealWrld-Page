@@ -99,11 +99,32 @@ router.post('/', authenticateToken, async (req, res) => {
         await post.save();
         await post.populate('author', 'username avatar role full_name');
 
-        // Update user's post count
-        await User.findByIdAndUpdate(req.user._id, {
-            $inc: { posts_count: 1 },
-            $push: { posts: post._id }
-        });
+        // Update user's post count and XP (Gamification)
+        const user = await User.findById(req.user._id);
+        user.posts_count += 1;
+        user.posts.push(post._id);
+        
+        // Add XP for creating a post (e.g., 50 XP)
+        const XP_REWARD = 50;
+        user.xp += XP_REWARD;
+        
+        // Simple Level Up Logic (Level * 100 XP needed for next level)
+        // e.g. Level 1 -> 100 XP needed. Level 2 -> 200 XP needed.
+        const xpNeeded = user.level * 100;
+        if (user.xp >= xpNeeded) {
+            user.level += 1;
+            user.xp -= xpNeeded; // Optional: Reset XP or keep accumulating?
+            // Usually keeping accumulated XP is better for total stats, but let's stick to "XP towards next level" visual
+            // actually, let's keep it simple: Cumulative XP?
+            // The User model has `xp` and `level`. 
+            // If `xp` is "current progress", then subtracting is correct.
+            // If `xp` is "total lifetime", then we calculate level from total.
+            // Looking at `User.js` schema: `xp` (default 0), `level` (default 1).
+            // `xpProgress` in frontend suggests it expects relative progress.
+            // So: Subtracting XP on level up is the way relative progress works.
+        }
+        
+        await user.save();
 
         // Update category post count
         if (category) {

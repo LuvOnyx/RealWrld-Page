@@ -133,10 +133,22 @@ router.post('/post/:postId', authenticateToken, async (req, res) => {
             $inc: { comments_count: 1 }
         });
 
-        // Update user's reply count
-        await User.findByIdAndUpdate(req.user._id, {
-            $inc: { replies_count: 1 }
-        });
+        // Update user's reply count and XP (Gamification)
+        const user = await User.findById(req.user._id);
+        user.replies_count += 1;
+        
+        // Add XP for replying (e.g., 25 XP)
+        const XP_REWARD = 25;
+        user.xp += XP_REWARD;
+        
+        // Simple Level Up Logic
+        const xpNeeded = user.level * 100;
+        if (user.xp >= xpNeeded) {
+            user.level += 1;
+            user.xp -= xpNeeded;
+        }
+        
+        await user.save();
 
         // Create notification for post author
         if (post.author.toString() !== req.user._id.toString()) {

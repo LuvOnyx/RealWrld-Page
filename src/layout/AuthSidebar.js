@@ -1,4 +1,3 @@
-import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import NeonButton from "@/components/ui/NeonButton";
 import GlassCard from "@/components/ui/GlassCard";
@@ -6,114 +5,20 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import { User, LogOut, Crown, MessageSquare, Clock, Settings, AlertCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { useAuth } from "@/context/AuthContext";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 export default function AuthSidebar() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Check authentication status
-  const checkAuth = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      const token = localStorage.getItem('token');
-      const storedUserStr = localStorage.getItem('user');
-
-      if (!token) {
-        setUser(null);
-        setIsLoading(false);
-        return;
-      }
-
-      if (storedUserStr) {
-        try {
-          const storedUser = JSON.parse(storedUserStr);
-          setUser(storedUser);
-        } catch (e) {
-          console.warn('Failed to parse stored user data:', e);
-          localStorage.removeItem('user');
-        }
-      }
-
-      try {
-        const response = await fetch(`${API_URL}/api/auth/me`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          const userData = await response.json();
-          setUser(userData);
-          localStorage.setItem('user', JSON.stringify(userData));
-        } else if (response.status === 401 || response.status === 403) {
-          console.warn('Token validation failed, logging out');
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          setUser(null);
-        } else {
-          throw new Error(`Server returned ${response.status}`);
-        }
-      } catch (fetchError) {
-        console.error('Failed to validate token:', fetchError);
-        if (!storedUserStr) {
-          setError('Unable to verify login status');
-        }
-      }
-    } catch (error) {
-      console.error('Auth check failed:', error);
-      setError('Authentication check failed');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    checkAuth();
-
-    const handleStorageChange = (e) => {
-      if (e.key === 'token' || e.key === 'user') {
-        checkAuth();
-      }
-    };
-
-    const handleAuthChange = () => {
-      checkAuth();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('auth-change', handleAuthChange);
-
-    const refreshInterval = setInterval(() => {
-      const token = localStorage.getItem('token');
-      if (token) {
-        checkAuth();
-      }
-    }, 5 * 60 * 1000);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('auth-change', handleAuthChange);
-      clearInterval(refreshInterval);
-    };
-  }, [checkAuth]);
+  const { user, loading: isLoading, error, checkAuth, logout } = useAuth();
 
   const handleLogin = () => {
     navigate('/login');
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setUser(null);
-    window.dispatchEvent(new CustomEvent('auth-change', { detail: { user: null } }));
+    logout();
     navigate('/home');
   };
 

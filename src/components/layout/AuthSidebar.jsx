@@ -9,11 +9,12 @@ import { User, LogOut, Crown, MessageSquare, Clock, Settings, AlertCircle, Mail,
 import { createPageUrl } from "@/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
+import logoIcon from "@/assets/logo-icon.png";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 const api = axios.create({
-  baseURL: `${API_URL}/api`,
+  baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true
 });
@@ -26,7 +27,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export default function AuthSidebar() {
+export default function AuthSidebar({ onItemClick }) {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,7 +59,7 @@ export default function AuthSidebar() {
       }
 
       try {
-        const response = await fetch(`${API_URL}/api/auth/me`, {
+        const response = await fetch(`${API_URL}/auth/me`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -174,15 +175,7 @@ export default function AuthSidebar() {
   return (
     <aside className="fixed right-0 top-0 h-full w-72 z-40 overflow-y-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
       <div className="min-h-full bg-gradient-to-b from-black/80 via-blue-950/20 to-black/80 backdrop-blur-2xl border-l border-white/5 p-6">
-        {/* Logo */}
-        <div className="mb-6 flex items-center justify-center">
-          <img
-            src="/src/assets/logo-icon.png"
-            alt="Real-Wrld"
-            className="w-12 h-12 object-contain"
-          />
-        </div>
-
+        
         {error && (
           <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
@@ -195,11 +188,7 @@ export default function AuthSidebar() {
           </div>
         )}
 
-        {user && (
-          <div className="mb-6 flex justify-end">
-            <NotificationBell user={user} />
-          </div>
-        )}
+        {/* Notification Bell moved to Header */}
 
         {user ? (
           <div className="space-y-6">
@@ -394,13 +383,13 @@ export default function AuthSidebar() {
 
             {/* Quick Actions */}
             <div className="space-y-2">
-              <Link to={createPageUrl("Profile")}>
+              <Link to={createPageUrl("Profile")} onClick={onItemClick}>
                 <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2">
                   <User className="w-4 h-4" />
                   My Profile
                 </NeonButton>
               </Link>
-              <Link to={createPageUrl("messages")}>
+              <Link to={createPageUrl("messages")} onClick={onItemClick}>
                 <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2 relative">
                   <Mail className="w-4 h-4" />
                   Messages
@@ -416,7 +405,7 @@ export default function AuthSidebar() {
                   )}
                 </NeonButton>
               </Link>
-              <Link to={createPageUrl("edit-profile")}>
+              <Link to={createPageUrl("edit-profile")} onClick={onItemClick}>
                 <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2">
                   <Settings className="w-4 h-4" />
                   Settings
@@ -425,7 +414,7 @@ export default function AuthSidebar() {
 
               {/* Admin Panel Link */}
               {(user.role === 'admin' || user.role === 'moderator') && (
-                <Link to={createPageUrl("admin")}>
+                <Link to={createPageUrl("admin")} onClick={onItemClick}>
                   <NeonButton className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400">
                     <Crown className="w-4 h-4" />
                     Admin Panel
@@ -436,7 +425,10 @@ export default function AuthSidebar() {
               <NeonButton
                 variant="ghost"
                 className="w-full flex items-center justify-center gap-2 text-red-400 hover:text-red-300"
-                onClick={handleLogout}
+                onClick={(e) => {
+                  handleLogout();
+                  onItemClick && onItemClick();
+                }}
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out

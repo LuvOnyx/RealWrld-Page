@@ -26,7 +26,7 @@ import { motion } from "framer-motion";
 import { format, formatDistanceToNow } from "date-fns";
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -158,12 +158,12 @@ export default function Messages() {
   }
 
   return (
-    <div className="h-[calc(100vh-200px)] flex gap-4">
+    <div className="h-[calc(100vh-200px)] flex md:gap-4">
       {/* Conversations List */}
       <motion.div
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
-        className="w-80 shrink-0"
+        className={`w-full md:w-80 shrink-0 ${selectedConversation ? 'hidden md:block' : ''}`}
       >
         <GlassCard className="h-full flex flex-col p-0 overflow-hidden">
           {/* Header */}
@@ -254,7 +254,7 @@ export default function Messages() {
       <motion.div
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
-        className="flex-1"
+        className={`flex-1 h-full ${!selectedConversation ? 'hidden md:block' : ''}`}
       >
         <GlassCard className="h-full flex flex-col p-0 overflow-hidden">
           {!selectedConversation ? (

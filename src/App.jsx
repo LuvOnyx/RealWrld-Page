@@ -7,6 +7,7 @@ import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from "r
 import PageNotFound from "@/lib/PageNotFound";
 import AuthCallback from "@/pages/AuthCallback";
 import { useEffect, useState, createContext, useContext } from "react";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -23,7 +24,7 @@ export const useAuthBar = () => {
   return context;
 };
 
-// Custom hook to detect mobile screen size
+// Custom hook to detect mobile screen size (< 1024px)
 const useIsMobile = () => {
   const [isMobile, setIsMobile] = useState(false);
 
@@ -43,22 +44,51 @@ const useIsMobile = () => {
   return isMobile;
 };
 
+// Custom hook to detect large screens (> 1280px)
+const useIsLargeScreen = () => {
+  const [isLarge, setIsLarge] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const checkScreen = () => {
+      setIsLarge(window.innerWidth >= 1280);
+    };
+
+    checkScreen();
+    window.addEventListener('resize', checkScreen);
+
+    return () => window.removeEventListener('resize', checkScreen);
+  }, []);
+
+  return isLarge;
+};
+
 // AuthBar Provider Component
 const AuthBarProvider = ({ children }) => {
   const isMobile = useIsMobile();
+  const isLargeScreen = useIsLargeScreen();
 
-  const [isAuthBarOpen, setIsAuthBarOpen] = useState(!isMobile);
+  // NavBar (Left) is open if NOT mobile
   const [isNavBarOpen, setIsNavBarOpen] = useState(!isMobile);
+  
+  // AuthBar (Right) is open ONLY if Large Screen
+  const [isAuthBarOpen, setIsAuthBarOpen] = useState(isLargeScreen);
 
+  // Update states when screen size changes
   useEffect(() => {
     if (isMobile) {
+      // Mobile: Close both
       setIsAuthBarOpen(false);
       setIsNavBarOpen(false);
     } else {
-      setIsAuthBarOpen(true);
+      // Laptop/Desktop: Open Nav
       setIsNavBarOpen(true);
+      
+      // Only open AuthBar on large screens (prevents squishing on laptops)
+      setIsAuthBarOpen(isLargeScreen);
     }
-  }, [isMobile]);
+  }, [isMobile, isLargeScreen]);
 
   return (
     <AuthBarContext.Provider value={{
@@ -76,35 +106,9 @@ const AuthBarProvider = ({ children }) => {
 // Protected Route Component - FIXED AUTH CHECK
 const ProtectedRoute = ({ children, requireAuth = false }) => {
   const location = useLocation();
-  const [isChecking, setIsChecking] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  useEffect(() => {
-    // Check multiple auth sources
-    const token = localStorage.getItem('token');
-    const user = localStorage.getItem('user');
-    const accessToken = localStorage.getItem('accessToken');
-
-    // Parse user object if it exists and check if it has valid data
-    let hasValidUser = false;
-    if (user) {
-      try {
-        const userData = JSON.parse(user);
-        hasValidUser = !!(userData && (userData.id || userData._id || userData.email));
-      } catch (e) {
-        // If parsing fails, user might be a simple string
-        hasValidUser = !!user;
-      }
-    }
-
-    // User is authenticated if ANY of these exist
-    const hasAuth = !!(token || hasValidUser || accessToken);
-
-    setIsAuthenticated(hasAuth);
-    setIsChecking(false);
-  }, [location]);
-
-  if (isChecking) {
+  const { user, loading } = useAuth();
+ 
+  if (loading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-gradient-to-br from-black via-purple-950/20 to-black">
         <div className="flex flex-col items-center gap-4">
@@ -115,7 +119,7 @@ const ProtectedRoute = ({ children, requireAuth = false }) => {
     );
   }
 
-  if (requireAuth && !isAuthenticated) {
+  if (requireAuth && !user) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
@@ -158,8 +162,10 @@ const AppRoutes = () => {
 
       {/* Dynamic Pages from config */}
       {Object.entries(Pages).map(([path, Page]) => {
-        const protectedRoutes = ['Profile', 'EditProfile', 'Settings', 'Messages'];
-        const requireAuth = protectedRoutes.includes(path);
+        // Case-insensitive check for protected routes
+        const protectedRoutes = ['profile', 'editprofile', 'settings', 'messages'];
+        const normalizedPath = path.toLowerCase().replace('-', '');
+        const requireAuth = protectedRoutes.includes(normalizedPath);
 
         return (
           <Route
@@ -186,24 +192,27 @@ const AppRoutes = () => {
 export default function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
-      <Router>
-        <AuthBarProvider>
-          <NavigationTracker />
-          <AppRoutes />
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: 'rgba(17, 24, 39, 0.9)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(139, 92, 246, 0.3)',
-                color: '#fff',
-              },
-              className: 'font-sans',
-            }}
-          />
-        </AuthBarProvider>
-      </Router>
+        <AuthProvider>
+            <Router>
+                <AuthBarProvider>
+                <NavigationTracker />
+                <AppRoutes />
+                <Toaster
+                    position="top-right"
+                    toastOptions={{
+                    style: {
+                        background: 'rgba(17, 24, 39, 0.9)',
+                        backdropFilter: 'blur(12px)',
+                        border: '1px solid rgba(139, 92, 246, 0.3)',
+                        color: '#fff',
+                    },
+                    className: 'font-sans',
+                    }}
+                />
+                </AuthBarProvider>
+            </Router>
+        </AuthProvider>
     </QueryClientProvider>
   );
 }
+

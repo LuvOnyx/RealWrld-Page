@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import GlassCard from "@/components/ui/GlassCard";
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
+import { useAuth } from "@/context/AuthContext";
 
 const actionIcons = {
   pin: Pin,
@@ -44,26 +44,12 @@ const actionColors = {
 };
 
 export default function ModLog() {
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
-    const isAuth = await base44.auth.isAuthenticated();
-    if (isAuth) {
-      const userData = await base44.auth.me();
-      setUser(userData);
-    }
-    setIsLoading(false);
-  };
+  const { user, loading: isLoading } = useAuth();
 
   const { data: logs = [], isLoading: loadingLogs } = useQuery({
     queryKey: ['modLogs'],
     queryFn: () => base44.entities.ModerationLog.list('-created_date', 100),
-    enabled: user?.role === 'admin'
+    enabled: user?.role?.toLowerCase() === 'admin'
   });
 
   if (isLoading) {
@@ -74,7 +60,7 @@ export default function ModLog() {
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!user || user.role?.toLowerCase() !== 'admin') {
     return (
       <GlassCard className="p-12 text-center" glow>
         <Shield className="w-16 h-16 text-gray-600 mx-auto mb-4" />

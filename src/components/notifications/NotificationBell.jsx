@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/popover";
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -166,12 +166,13 @@ export default function NotificationBell({ user }) {
         {/* Footer */}
         {notifications.length > 0 && (
           <div className="p-3 border-t border-white/10 bg-black/20">
-            <button
+            <Link
+              to={createPageUrl("Notifications")}
               onClick={() => setIsOpen(false)}
               className="block w-full text-center text-sm text-purple-400 hover:text-purple-300 py-1"
             >
               View all notifications
-            </button>
+            </Link>
           </div>
         )}
       </PopoverContent>

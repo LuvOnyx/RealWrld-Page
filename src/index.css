@@ -55,5 +55,35 @@
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+    overflow-x: hidden;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Premium Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0f172a; 
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #4c1d95; 
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #6d28d9; 
+  }
+
+  /* Premium Selection */
+  ::selection {
+    background: rgba(139, 92, 246, 0.3);
+    color: white;
   }
 }

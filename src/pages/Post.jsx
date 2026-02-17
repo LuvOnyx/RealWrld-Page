@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import GlassCard from "@/components/ui/GlassCard";
 import NeonButton from "@/components/ui/NeonButton";
@@ -27,6 +27,7 @@ import { ClickableImage } from "@/components/ui/ImageViewer";
 import { FileAttachments } from "@/components/ui/FileUploader";
 
 export default function Post() {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [replyContent, setReplyContent] = useState("");
   const [replyImages, setReplyImages] = useState([]);
@@ -43,13 +44,17 @@ export default function Post() {
   const checkAuth = async () => {
     const token = localStorage.getItem('token');
     const storedUser = localStorage.getItem('user');
-    if (token && storedUser) {
-      try {
-        const userData = JSON.parse(storedUser);
-        setUser(userData);
-      } catch (e) {
-        console.error('Failed to parse user data');
-      }
+    
+    if (!token || !storedUser) {
+      navigate('/login');
+      return;
+    }
+
+    try {
+      const userData = JSON.parse(storedUser);
+      setUser(userData);
+    } catch (e) {
+      navigate('/login');
     }
   };
 
@@ -192,7 +197,7 @@ export default function Post() {
             </div>
           </div>
 
-          <div className="prose prose-invert max-w-none">
+          <div className="prose prose-invert max-w-none break-words overflow-hidden w-full">
             <div
               className="text-gray-300 leading-relaxed"
               dangerouslySetInnerHTML={{ __html: post.content }}
@@ -217,9 +222,8 @@ export default function Post() {
             </div>
           )}
 
-          {/* Action Buttons */}
           {user && (
-            <div className="mt-6 pt-6 border-t border-white/10 flex items-center gap-3">
+            <div className="mt-6 pt-6 border-t border-white/10 flex items-center flex-wrap gap-3">
               {/* Like Button */}
               <button
                 onClick={() => likePostMutation.mutate()}
@@ -384,20 +388,36 @@ export default function Post() {
               onImageUpload={(urls) => setReplyImages([...replyImages, ...urls])}
               onImageRemove={(index) => setReplyImages(replyImages.filter((_, i) => i !== index))}
             />
-            <div className="flex justify-end">
-              <NeonButton
+            <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-white/5 bg-black/20 -mx-6 -mb-6 px-6 py-4 rounded-b-xl">
+              <button
+                onClick={() => setReplyContent("")}
+                disabled={!replyContent || replyMutation.isPending}
+                 className="px-4 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
                 onClick={handleReply}
                 disabled={!replyContent.trim() || replyMutation.isPending}
+                className={`
+                  relative overflow-hidden group px-6 py-2 rounded-xl font-bold text-white shadow-lg transition-all duration-300
+                  ${(!replyContent.trim() || replyMutation.isPending) 
+                    ? 'bg-gray-700 cursor-not-allowed opacity-50' 
+                    : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:scale-105 hover:shadow-purple-500/50 shadow-purple-500/20'}
+                `}
               >
-                {replyMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Post Comment
-                  </>
-                )}
-              </NeonButton>
+                <div className="absolute inset-0 bg-white/20 group-hover:translate-x-full transition-transform duration-700 -skew-x-12" />
+                <div className="relative flex items-center gap-2">
+                  {replyMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      <span>Post Comment</span>
+                    </>
+                  )}
+                </div>
+              </button>
             </div>
           </GlassCard>
         </motion.div>

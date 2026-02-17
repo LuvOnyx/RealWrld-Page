@@ -5,6 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import GlassCard from "@/components/ui/GlassCard";
 import NeonButton from "@/components/ui/NeonButton";
 import FloatingHeaderBar from "@/components/ui/FloatingHeaderBar";
+
+// Import assets correctly for production
+import heroBanner from "@/assets/hero-banner.png";
+import logoIcon from "@/assets/logo-icon.png";
+
 import {
   Gamepad2,
   Users,
@@ -44,10 +49,7 @@ const features = [
   }
 ];
 
-export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
-  // Removed local useState - now receiving from App.jsx via props
-  // const [isAuthBarOpen, setIsAuthBarOpen] = useState(true); // DELETED
-
+export default function Home({ isAuthBarOpen, setIsAuthBarOpen, isNavBarOpen, setIsNavBarOpen }) {
   const { data: recentPosts = [] } = useQuery({
     queryKey: ['recentPosts'],
     queryFn: () => base44.entities.ForumPost.list('-created_date', 5)
@@ -71,7 +73,7 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 md:space-y-8">
       {/* Hero Section */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -79,64 +81,69 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
         transition={{ duration: 0.6 }}
       >
         <GlassCard className="p-0 overflow-hidden relative" hover={false} glow>
+          {/* ... keeping hero content same ... */}
           {/* Hero Image Background */}
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 bg-black">
             <img
-              src="/src/assets/hero-banner.png"
+              src="https://files.catbox.moe/qm61vm.PNG"
               alt=""
-              className="w-full h-full object-cover opacity-40"
+              className="w-full h-full object-cover opacity-60"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-gray-900/90 via-gray-900/70 to-gray-900/90" />
-            <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-gray-900/50" />
+            <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/60 to-gray-950" />
+            <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-transparent to-gray-950/30" />
           </div>
 
           {/* Decorative elements */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-purple-600/20 to-transparent rounded-full blur-3xl" />
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-blue-600/20 to-transparent rounded-full blur-3xl" />
 
-          <div className="relative z-10 p-8 md:p-12">
-            <div className="flex items-center gap-2 mb-4">
-              <span className="px-3 py-1 text-xs font-semibold bg-gradient-to-r from-purple-600 to-blue-500 rounded-full text-white shadow-lg shadow-purple-500/25">
+          <div className="relative z-10 p-4 sm:p-6 md:p-12 transition-all duration-500 ease-in-out">
+            <div className="flex items-center gap-2 mb-2 md:mb-4 transition-all duration-500 ease-in-out">
+              <span className="px-2 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-semibold bg-gradient-to-r from-purple-600 to-blue-500 rounded-full text-white shadow-lg shadow-purple-500/25 transition-all duration-500">
                 🎮 NOW LIVE
               </span>
-              <span className="px-3 py-1 text-xs font-medium bg-white/5 border border-white/10 rounded-full text-gray-400">
+              <span className="px-2 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-medium bg-white/5 border border-white/10 rounded-full text-gray-400 transition-all duration-500">
                 Season 1
               </span>
             </div>
 
-            {/* Logo */}
-            <div className="flex items-center gap-4 mb-4">
-              <img
-                src="/src/assets/logo-icon.png"
-                alt="Real-Wrld"
-                className="w-16 h-16 md:w-20 md:h-20 object-contain"
-              />
-              <h1 className="text-4xl md:text-6xl font-black">
+            {/* Logo - CENTERED as requested */}
+            <div className="flex items-center justify-center gap-3 md:gap-4 mb-3 md:mb-6 transition-all duration-500 ease-in-out">
+              <h1 className="text-2xl sm:text-3xl md:text-6xl font-black leading-tight transition-all duration-500 ease-in-out text-center">
                 <span className="bg-gradient-to-r from-white via-purple-200 to-white bg-clip-text text-transparent">
                   Welcome to
                 </span>
-                <br />
-                <span className="bg-gradient-to-r from-purple-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
+                <br className="hidden md:block" />
+                <span className="md:ml-0 ml-2 bg-gradient-to-r from-purple-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
                   Real-Wrld
                 </span>
               </h1>
             </div>
 
-            <p className="text-gray-400 text-lg max-w-2xl mb-8 leading-relaxed">
+            {/* Description - Centered */}
+            <p className="text-gray-400 text-sm sm:text-base md:text-lg max-w-2xl mx-auto mb-4 md:mb-8 leading-relaxed line-clamp-3 md:line-clamp-none transition-all duration-500 ease-in-out text-center">
               Experience the most immersive FiveM roleplay server with a passionate community,
               custom scripts, and endless possibilities. Your story starts here.
             </p>
 
-            <div className="flex flex-wrap gap-4">
-              <Link to={createPageUrl("Apply")}>
-                <NeonButton size="lg" className="group">
+            {/* Buttons - Centered to match text */}
+            <div className="flex flex-row gap-2 md:gap-4 justify-center transition-all duration-500 ease-in-out w-full md:w-auto">
+              <Link to={createPageUrl("Apply")} className="flex-1 md:flex-none transition-all duration-500">
+                <NeonButton 
+                  size="default" 
+                  className="group w-full md:w-auto justify-center px-4 py-2 text-xs sm:text-sm md:text-base md:px-8 md:py-4 transition-all duration-500 ease-in-out"
+                >
                   Apply Now
-                  <ArrowRight className="inline ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="inline ml-1.5 w-4 h-4 md:ml-2 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
                 </NeonButton>
               </Link>
-              <Link to={createPageUrl("Rules")}>
-                <NeonButton variant="secondary" size="lg">
-                  View Server Rules
+              <Link to={createPageUrl("Rules")} className="flex-1 md:flex-none transition-all duration-500">
+                <NeonButton 
+                  variant="secondary" 
+                  size="default" 
+                  className="w-full md:w-auto justify-center px-4 py-2 text-xs sm:text-sm md:text-base md:px-8 md:py-4 transition-all duration-500 ease-in-out"
+                >
+                  Server Rules
                 </NeonButton>
               </Link>
             </div>
@@ -144,7 +151,7 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
         </GlassCard>
       </motion.div>
 
-      {/* Floating Header Bar */}
+      {/* Floating Header Bar - Only on Home (below Hero) */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -153,6 +160,8 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
         <FloatingHeaderBar
           onToggleAuthBar={() => setIsAuthBarOpen && setIsAuthBarOpen(!isAuthBarOpen)}
           isAuthBarOpen={isAuthBarOpen ?? true}
+          onToggleNavBar={() => setIsNavBarOpen && setIsNavBarOpen(!isNavBarOpen)}
+          isNavBarOpen={isNavBarOpen ?? true}
         />
       </motion.div>
 
@@ -171,15 +180,24 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
               </span>
             </div>
 
-            {/* Video Player */}
+            {/* Video Player - Only Autoplays once per 24h */}
             <video
               className="w-full aspect-video object-cover"
-              autoPlay
+              autoPlay={(() => {
+                // Check if played in last 24h
+                const lastPlayed = localStorage.getItem('lastVideoPlay');
+                const now = Date.now();
+                if (lastPlayed && (now - parseInt(lastPlayed) < 24 * 60 * 60 * 1000)) {
+                  return false;
+                }
+                localStorage.setItem('lastVideoPlay', now.toString());
+                return true;
+              })()}
               playsInline
               controls
               ref={(video) => {
                 if (video) {
-                  video.volume = 0.1; // 10% volume
+                  video.volume = 0.1;
                 }
               }}
             >
@@ -200,11 +218,11 @@ export default function Home({ isAuthBarOpen, setIsAuthBarOpen }) {
         transition={{ duration: 0.6, delay: 0.4 }}
       >
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-white">Why Choose Us?</h2>
+          <h2 className="text-xl md:text-2xl font-bold text-white">Why Choose Us?</h2>
           <TrendingUp className="w-6 h-6 text-purple-400" />
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {features.map((feature, i) => {
             const Icon = feature.icon;
             return (

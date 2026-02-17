@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +28,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import FileUploader from "@/components/ui/FileUploader";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 const api = axios.create({
     baseURL: API_URL,
@@ -53,11 +53,11 @@ const defaultCategories = [
     { slug: 'off-topic', name: 'Off-Topic', icon: Coffee, color: 'gray' },
 ];
 
-export default function InlinePostComposer({ categories = [], user, onPostCreated }) {
+export default function InlinePostComposer({ categories = [], user, onPostCreated, defaultCategory }) {
     const [isExpanded, setIsExpanded] = useState(false);
     const [title, setTitle] = useState("");
     const [content, setContent] = useState("");
-    const [category, setCategory] = useState("general");
+    const [category, setCategory] = useState(defaultCategories?.[0]?.slug || "general"); // Will sync with prop in useEffect
     const [heroImage, setHeroImage] = useState(null);
     const [heroImagePreview, setHeroImagePreview] = useState("");
     const [imageUrlInput, setImageUrlInput] = useState("");
@@ -68,6 +68,13 @@ export default function InlinePostComposer({ categories = [], user, onPostCreate
     const queryClient = useQueryClient();
 
     const availableCategories = categories.length > 0 ? categories : defaultCategories;
+
+    // Sync category with defaultCategory prop
+    useEffect(() => {
+        if (defaultCategory) {
+            setCategory(defaultCategory);
+        }
+    }, [defaultCategory]);
 
     const createPostMutation = useMutation({
         mutationFn: async () => {
@@ -346,42 +353,13 @@ export default function InlinePostComposer({ categories = [], user, onPostCreate
                                 />
                             </div>
 
-                            {/* Category Selection */}
-                            <div className="space-y-2">
-                                <Label className="text-gray-400 text-sm font-medium flex items-center gap-2">
-                                    <Tag className="w-4 h-4" />
-                                    Category
-                                </Label>
-                                <div className="flex flex-wrap gap-2">
-                                    {availableCategories.map((cat) => {
-                                        const IconComponent = cat.icon || MessageSquare;
-                                        const isSelected = category === cat.slug;
-                                        const colorClasses = {
-                                            purple: isSelected ? 'bg-purple-500/20 border-purple-500/50 text-purple-400' : '',
-                                            yellow: isSelected ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400' : '',
-                                            green: isSelected ? 'bg-green-500/20 border-green-500/50 text-green-400' : '',
-                                            blue: isSelected ? 'bg-blue-500/20 border-blue-500/50 text-blue-400' : '',
-                                            gray: isSelected ? 'bg-gray-500/20 border-gray-500/50 text-gray-400' : '',
-                                        };
-
-                                        return (
-                                            <button
-                                                key={cat.slug || cat._id}
-                                                type="button"
-                                                onClick={() => setCategory(cat.slug)}
-                                                className={`px-4 py-2 rounded-xl border transition-all flex items-center gap-2 ${isSelected
-                                                    ? colorClasses[cat.color] || 'bg-purple-500/20 border-purple-500/50 text-purple-400'
-                                                    : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10 hover:text-white'
-                                                    }`}
-                                            >
-                                                {typeof IconComponent === 'function' && (
-                                                    <IconComponent className="w-4 h-4" />
-                                                )}
-                                                <span className="text-sm font-medium">{cat.name}</span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+                            {/* Category Indicator (read-only) */}
+                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                <Tag className="w-4 h-4" />
+                                <span>Posting in:</span>
+                                <span className="font-semibold text-purple-400 capitalize">
+                                    {availableCategories.find(c => c.slug === category)?.name || category}
+                                </span>
                             </div>
 
                             {/* Footer - Submit */}

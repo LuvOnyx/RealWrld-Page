@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 // Create axios instance with auth interceptor
 const api = axios.create({
@@ -39,17 +39,24 @@ const auth = {
     return !!(token && user);
   },
   me: async () => {
-    const user = localStorage.getItem('user');
-    if (!user) return null;
-    try {
-      return JSON.parse(user);
-    } catch {
-      return null;
-    }
+    const response = await api.get('/auth/me');
+    return response.data;
   },
   updateMe: async (data) => {
     const response = await api.patch('/auth/update-profile', data);
     localStorage.setItem('user', JSON.stringify(response.data));
+    return response.data;
+  },
+  uploadAvatar: async (formData) => {
+    const response = await api.post('/uploads/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+  },
+  uploadCover: async (formData) => {
+    const response = await api.post('/uploads/cover', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
     return response.data;
   }
 };
@@ -222,10 +229,24 @@ const Notification = {
   }
 };
 
-// Moderation Log API (stub for compatibility)
+// Moderation Log API
 const ModerationLog = {
-  filter: async () => [],
-  create: async (data) => data
+  list: async (sort = '-created_date', limit = 100) => {
+    const response = await api.get('/moderation-logs', {
+      params: { sort, limit }
+    });
+    return response.data.logs;
+  },
+  
+  filter: async (params = {}) => {
+    const response = await api.get('/moderation-logs', { params });
+    return response.data.logs;
+  },
+
+  create: async (data) => {
+    const response = await api.post('/moderation-logs', data);
+    return response.data;
+  }
 };
 
 // App Logs (stub for compatibility)

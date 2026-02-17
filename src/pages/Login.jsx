@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -86,7 +86,7 @@ export default function Login() {
     try {
       if (mode === 'signup') {
         // Register
-        const response = await axios.post(`${API_URL}/api/auth/register`, {
+        const response = await axios.post(`${API_URL}/auth/register`, {
           email: formData.email,
           username: formData.username,
           password: formData.password,
@@ -105,7 +105,7 @@ export default function Login() {
         navigate('/discussions');
       } else {
         // Login
-        const response = await axios.post(`${API_URL}/api/auth/login`, {
+        const response = await axios.post(`${API_URL}/auth/login`, {
           login: formData.email,
           password: formData.password
         });
@@ -131,7 +131,10 @@ export default function Login() {
 
   const handleOAuthLogin = async (provider) => {
     setIsLoading(true);
-    window.location.href = `${API_URL}/api/auth/${provider}`;
+    // Append redirect_url to the backend auth URL
+    // This tells the backend where to redirect back to after successful auth
+    const redirectUrl = window.location.origin;
+    window.location.href = `${API_URL}/auth/${provider}?redirect_url=${encodeURIComponent(redirectUrl)}`;
   };
 
   return (

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { name: "Home", icon: Home, page: "Home" },
-  { name: "Discussions", icon: MessageSquare, page: "Discussions" },
+  { name: "Community", icon: MessageSquare, page: "Discussions" },
   { name: "Announcements", icon: Newspaper, page: "Announcements" },
   { name: "Server Rules", icon: Shield, page: "Rules" },
   { name: "Apply Now", icon: Star, page: "Apply", highlight: true },
@@ -29,13 +29,13 @@ const adminNavItems = [
 ];
 
 
-export default function Sidebar({ currentPage, user }) {
+export default function Sidebar({ currentPage, user, onItemClick }) {
   return (
     <aside className="fixed left-0 top-0 h-full w-64 z-40">
-      <div className="h-full bg-gradient-to-b from-black/80 via-purple-950/20 to-black/80 backdrop-blur-2xl border-r border-white/5">
+      <div className="flex flex-col h-full bg-gradient-to-b from-black/80 via-purple-950/20 to-black/80 backdrop-blur-2xl border-r border-white/5">
         {/* Logo */}
-        <div className="p-6 border-b border-white/5">
-          <Link to={createPageUrl("Home")} className="flex items-center gap-3 group">
+        <div className="p-6 border-b border-white/5 shrink-0">
+          <Link to={createPageUrl("Home")} className="flex items-center gap-3 group" onClick={onItemClick}>
             <div className="relative">
               <div className="w-12 h-12 rounded-xl overflow-hidden shadow-lg shadow-purple-500/30 group-hover:shadow-purple-500/50 transition-all duration-300">
                 <img
@@ -56,7 +56,7 @@ export default function Sidebar({ currentPage, user }) {
         </div>
 
         {/* Navigation */}
-        <nav className="p-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto p-4 space-y-1">
           {navItems.map((item) => {
             const isActive = currentPage === item.page;
             const Icon = item.icon;
@@ -65,6 +65,7 @@ export default function Sidebar({ currentPage, user }) {
               <Link
                 key={item.name}
                 to={createPageUrl(item.page)}
+                onClick={onItemClick}
                 className={cn(
                   "flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300",
                   "group relative overflow-hidden",
@@ -106,6 +107,7 @@ export default function Sidebar({ currentPage, user }) {
                   <Link
                     key={item.name}
                     to={createPageUrl(item.page)}
+                    onClick={onItemClick}
                     className={cn(
                       "flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300",
                       "group relative overflow-hidden",
@@ -129,13 +131,13 @@ export default function Sidebar({ currentPage, user }) {
         </nav>
 
         {/* Server Status */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-white/5">
+        <div className="p-4 border-t border-white/5 shrink-0 mt-auto">
           <div className="bg-gradient-to-br p-4 rounded-[20px] from-green-500/10 to-emerald-500/5 border border-green-500/20">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-lg shadow-green-500/50" />
               <span className="text-xs font-semibold text-green-400">SERVER ONLINE</span>
             </div>
-            <p className="text-2xl font-bold text-white">128<span className="text-gray-500 text-lg">/256</span></p>
+            <p className="text-2xl font-bold text-white">10<span className="text-gray-500 text-lg">/256</span></p>
             <p className="text-xs text-gray-500">Players Online</p>
           </div>
         </div>

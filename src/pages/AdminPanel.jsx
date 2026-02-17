@@ -61,7 +61,7 @@ import axios from "axios";
 import { TableRowSkeleton, ListSkeleton } from "@/components/ui/Skeletons";
 import EmptyState from "@/components/ui/EmptyState";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
 
 const api = axios.create({
     baseURL: API_URL,
@@ -383,7 +383,7 @@ export default function AdminPanel() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
             >
-                <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+                <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10 overflow-x-auto no-scrollbar">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
@@ -392,13 +392,14 @@ export default function AdminPanel() {
                                 setSearchQuery('');
                                 setSelectedPosts([]);
                             }}
-                            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id
+                            className={`flex-none md:flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id
                                 ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-lg'
                                 : 'text-gray-400 hover:text-white hover:bg-white/5'
                                 }`}
+                            title={tab.label}
                         >
-                            <tab.icon className="w-4 h-4" />
-                            {tab.label}
+                            <tab.icon className="w-5 h-5 md:w-4 md:h-4" />
+                            <span className="hidden md:inline">{tab.label}</span>
                         </button>
                     ))}
                 </div>

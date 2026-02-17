@@ -19,7 +19,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 const steps = [
   { id: 1, title: "Basic Info", description: "Your details" },
@@ -73,7 +73,7 @@ export default function Apply() {
       }
 
       // Check if user has existing application
-      const response = await fetch(`${API_URL}/api/applications/my-application`, {
+      const response = await fetch(`${API_URL}/applications/my-application`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -103,7 +103,7 @@ export default function Apply() {
     try {
       const token = localStorage.getItem('token');
 
-      const response = await fetch(`${API_URL}/api/applications/submit`, {
+      const response = await fetch(`${API_URL}/applications/submit`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

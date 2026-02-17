@@ -1,0 +1,6 @@
+Reading file: f:\Real-Wrld-Page\dist\assets\index-bBFLW28o.js
+File size: 855970 characters
+Found "hero-banner" at index 441259
+Context: ...rple-500/50 to-transparent"})]})})})},N8="/assets/hero-banner-Bk_kAcFX.png",pC="/assets/logo-icon-DkrrLQ2q.png"...
+Found "logo-icon" at index 441297
+Context: ...N8="/assets/hero-banner-Bk_kAcFX.png",pC="/assets/logo-icon-DkrrLQ2q.png",jg=h.createContext({});function Sg(...

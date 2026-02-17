@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 // Icon mapping
 const ICONS = {
@@ -85,7 +85,7 @@ export default function FileUploader({
             });
 
             const token = localStorage.getItem('token');
-            const response = await axios.post(`${API_URL}/api/uploads/upload`, formData, {
+            const response = await axios.post(`${API_URL}/uploads/upload`, formData, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'multipart/form-data'
@@ -229,7 +229,7 @@ export function FileAttachments({ attachments = [], className = "" }) {
     if (!attachments || attachments.length === 0) return null;
 
     const handleDownload = (filename, originalName) => {
-        const url = `${API_URL}/api/uploads/download/${filename}`;
+        const url = `${API_URL}/uploads/download/${filename}`;
         window.open(url, '_blank');
     };
 

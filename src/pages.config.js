@@ -13,6 +13,7 @@ import Messages from './pages/Messages.jsx';
 import AdminPanel from './pages/AdminPanel.jsx';
 import Layout from './Layout.jsx';
 import AuthCallback from './pages/AuthCallback.jsx';
+import Notifications from './pages/Notifications.jsx';
 
 export const PAGES = {
   home: Home,
@@ -29,6 +30,7 @@ export const PAGES = {
   messages: Messages,
   admin: AdminPanel,
   'auth/callback': AuthCallback,
+  notifications: Notifications,
 };
 
 export const pagesConfig = {

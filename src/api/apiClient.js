@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api'; // Your backend URL
+const API_URL = 'https://digitalrizz.com/api'; // Your backend URL
 
 const api = axios.create({
   baseURL: API_URL,

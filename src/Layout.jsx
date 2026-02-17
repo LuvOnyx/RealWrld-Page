@@ -1,9 +1,14 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "@/layout/Sidebar";
 import AuthSidebar from "@/components/layout/AuthSidebar";
 import { useAuthBar } from "@/App";
+import FloatingHeaderBar from "@/components/ui/FloatingHeaderBar";
 
 export default function Layout({ children, currentPageName }) {
+  const location = useLocation();
+  const isHomePage = currentPageName === 'home' || currentPageName === 'Home' || location.pathname === '/' || location.pathname === '';
   const [user, setUser] = useState(null);
   const { isAuthBarOpen, setIsAuthBarOpen, isNavBarOpen, setIsNavBarOpen, isMobile } = useAuthBar();
 
@@ -119,8 +124,61 @@ export default function Layout({ children, currentPageName }) {
     setRightSwipeStart(null);
   };
 
+  // Edge Swipe Logic (Swipe from edge to OPEN sidebars)
+  const [edgeSwipeStart, setEdgeSwipeStart] = useState(null);
+
+  const handleMainTouchStart = (e) => {
+    // Only track if NO sidebar is currently open (to avoid conflicts)
+    if (!isMobile || isNavBarOpen || isAuthBarOpen) return;
+
+    const x = e.touches[0].clientX;
+    const y = e.touches[0].clientY;
+    const width = window.innerWidth;
+
+    // Left Edge Swipe (Open Nav)
+    if (x < 40) {
+      setEdgeSwipeStart({ x, y, type: 'left' });
+    }
+    // Right Edge Swipe (Open Auth)
+    else if (x > width - 40) {
+      setEdgeSwipeStart({ x, y, type: 'right' });
+    }
+  };
+
+  const handleMainTouchMove = (e) => {
+    if (!edgeSwipeStart) return;
+
+    const currentX = e.touches[0].clientX;
+    const currentY = e.touches[0].clientY;
+    const diffX = currentX - edgeSwipeStart.x;
+    const diffY = Math.abs(currentY - edgeSwipeStart.y);
+
+    // Cancel if vertical scroll is dominant
+    if (diffY > 50) {
+      setEdgeSwipeStart(null);
+      return;
+    }
+
+    // Check thresholds
+    if (edgeSwipeStart.type === 'left' && diffX > 75) {
+      setIsNavBarOpen(true);
+      setEdgeSwipeStart(null);
+    } else if (edgeSwipeStart.type === 'right' && diffX < -75) {
+      setIsAuthBarOpen(true);
+      setEdgeSwipeStart(null);
+    }
+  };
+
+  const handleMainTouchEnd = () => {
+    setEdgeSwipeStart(null);
+  };
+
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
+    <div 
+      className="min-h-screen bg-gray-950 text-white touch-pan-y"
+      onTouchStart={handleMainTouchStart}
+      onTouchEnd={handleMainTouchEnd}
+    >
       <style>{`
         :root {
           --purple-glow: rgba(139, 92, 246, 0.15);
@@ -207,7 +265,11 @@ export default function Layout({ children, currentPageName }) {
         onTouchMove={handleLeftTouchMove}
         onTouchEnd={handleLeftTouchEnd}
       >
-        <Sidebar currentPage={currentPageName} user={user} />
+        <Sidebar 
+          currentPage={currentPageName} 
+          user={user} 
+          onItemClick={() => isMobile && setIsNavBarOpen(false)}
+        />
       </div>
       
       {/* Right Auth Sidebar - Toggleable with Swipe */}
@@ -222,7 +284,9 @@ export default function Layout({ children, currentPageName }) {
         onTouchMove={handleRightTouchMove}
         onTouchEnd={handleRightTouchEnd}
       >
-        <AuthSidebar />
+        <AuthSidebar 
+          onItemClick={() => isMobile && setIsAuthBarOpen(false)}
+        />
       </div>
 
       {/* Overlay for mobile when sidebars are open */}
@@ -244,8 +308,29 @@ export default function Layout({ children, currentPageName }) {
           ${isAuthBarOpen ? 'mr-72' : 'mr-0'}
         `}
       >
-        <div className="p-8">
-          {children}
+        {/* Global Floating Header - Only on non-home pages */}
+        {!isHomePage && (
+          <FloatingHeaderBar 
+            onToggleAuthBar={() => setIsAuthBarOpen(!isAuthBarOpen)}
+            isAuthBarOpen={isAuthBarOpen}
+            onToggleNavBar={() => setIsNavBarOpen(!isNavBarOpen)}
+            isNavBarOpen={isNavBarOpen}
+            user={user}
+          />
+        )}
+
+        <div className="p-4 md:p-8 max-w-7xl mx-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
     </div>

@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ export default function Settings() {
       }
 
       // Fetch fresh data from backend
-      const response = await fetch(`${API_URL}/api/auth/me`, {
+      const response = await fetch(`${API_URL}/auth/me`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -149,7 +149,7 @@ export default function Settings() {
       const token = localStorage.getItem('token');
       
       // Update profile data
-      const response = await fetch(`${API_URL}/api/auth/update-profile`, {
+      const response = await fetch(`${API_URL}/auth/update-profile`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,

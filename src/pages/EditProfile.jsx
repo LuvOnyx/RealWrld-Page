@@ -23,7 +23,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import { base44 } from "@/api/base44Client";
 
 export default function EditProfile() {
   const navigate = useNavigate();
@@ -78,33 +78,32 @@ export default function EditProfile() {
         });
       }
 
-      const response = await fetch(`${API_URL}/api/auth/me`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+      // Fetch fresh data
+      try {
+        const userData = await base44.auth.me();
+        if (userData) {
+          setUser(userData);
+          setFormData({
+            username: userData.username || "",
+            full_name: userData.full_name || "",
+            bio: userData.bio || "",
+            avatar: userData.avatar || "",
+            cover_image: userData.cover_image || "",
+            card_glow_color: userData.card_glow_color || "#8B5CF6",
+            glow_opacity: userData.glow_opacity ?? 0.7,
+            show_achievements: userData.show_achievements !== false,
+            show_level: userData.show_level !== false,
+            show_stats: userData.show_stats !== false
+          });
+          localStorage.setItem('user', JSON.stringify(userData));
         }
-      });
-
-      if (response.ok) {
-        const userData = await response.json();
-        setUser(userData);
-        setFormData({
-          username: userData.username || "",
-          full_name: userData.full_name || "",
-          bio: userData.bio || "",
-          avatar: userData.avatar || "",
-          cover_image: userData.cover_image || "",
-          card_glow_color: userData.card_glow_color || "#8B5CF6",
-          glow_opacity: userData.glow_opacity ?? 0.7,
-          show_achievements: userData.show_achievements !== false,
-          show_level: userData.show_level !== false,
-          show_stats: userData.show_stats !== false
-        });
-        localStorage.setItem('user', JSON.stringify(userData));
-      } else if (response.status === 401 || response.status === 403) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        navigate('/login');
+      } catch (error) {
+        console.error('Failed to load fresh user data:', error);
+        if (error.response?.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          navigate('/login');
+        }
       }
     } catch (error) {
       console.error('Failed to load user:', error);
@@ -135,35 +134,27 @@ export default function EditProfile() {
       const uploadFormData = new FormData();
       uploadFormData.append('avatar', file);
 
-      const response = await fetch(`${API_URL}/api/uploads/avatar`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-        body: uploadFormData
-      });
+      const data = await base44.auth.uploadAvatar(uploadFormData);
+      
+      const newAvatarUrl = data.avatar;
+      setFormData(prev => ({ ...prev, avatar: newAvatarUrl }));
 
-      const data = await response.json();
-      if (response.ok) {
-        const newAvatarUrl = data.avatar;
-        setFormData(prev => ({ ...prev, avatar: newAvatarUrl }));
+      // Update localStorage immediately
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+      storedUser.avatar = newAvatarUrl;
+      localStorage.setItem('user', JSON.stringify(storedUser));
+      setUser(storedUser);
 
-        // Update localStorage immediately
-        const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
-        storedUser.avatar = newAvatarUrl;
-        localStorage.setItem('user', JSON.stringify(storedUser));
-        setUser(storedUser);
+      // Notify other components
+      window.dispatchEvent(new CustomEvent('auth-change', {
+        detail: { user: storedUser, token: localStorage.getItem('token') }
+      }));
 
-        // Notify other components
-        window.dispatchEvent(new CustomEvent('auth-change', {
-          detail: { user: storedUser, token: localStorage.getItem('token') }
-        }));
+      toast.success("Avatar uploaded!");
 
-        toast.success("Avatar uploaded!");
-      } else {
-        toast.error(data.error || "Failed to upload avatar");
-      }
     } catch (error) {
       console.error('Upload error:', error);
-      toast.error("Failed to upload avatar");
+      toast.error(error.response?.data?.error || "Failed to upload avatar");
     } finally {
       setUploading(false);
     }
@@ -190,35 +181,26 @@ export default function EditProfile() {
       const uploadFormData = new FormData();
       uploadFormData.append('cover', file);
 
-      const response = await fetch(`${API_URL}/api/uploads/cover`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-        body: uploadFormData
-      });
+      const data = await base44.auth.uploadCover(uploadFormData);
+      
+      const newCoverUrl = data.cover_image;
+      setFormData(prev => ({ ...prev, cover_image: newCoverUrl }));
 
-      const data = await response.json();
-      if (response.ok) {
-        const newCoverUrl = data.cover_image;
-        setFormData(prev => ({ ...prev, cover_image: newCoverUrl }));
+      // Update localStorage immediately
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+      storedUser.cover_image = newCoverUrl;
+      localStorage.setItem('user', JSON.stringify(storedUser));
+      setUser(storedUser);
 
-        // Update localStorage immediately
-        const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
-        storedUser.cover_image = newCoverUrl;
-        localStorage.setItem('user', JSON.stringify(storedUser));
-        setUser(storedUser);
+      // Notify other components
+      window.dispatchEvent(new CustomEvent('auth-change', {
+        detail: { user: storedUser, token: localStorage.getItem('token') }
+      }));
 
-        // Notify other components
-        window.dispatchEvent(new CustomEvent('auth-change', {
-          detail: { user: storedUser, token: localStorage.getItem('token') }
-        }));
-
-        toast.success("Cover image uploaded!");
-      } else {
-        toast.error(data.error || "Failed to upload cover image");
-      }
+      toast.success("Cover image uploaded!");
     } catch (error) {
       console.error('Cover upload error:', error);
-      toast.error("Failed to upload cover image");
+      toast.error(error.response?.data?.error || "Failed to upload cover image");
     } finally {
       setUploading(false);
     }
@@ -246,47 +228,32 @@ export default function EditProfile() {
     setIsSaving(true);
 
     try {
-      const token = localStorage.getItem('token');
+      const apiUser = await base44.auth.updateMe(formData);
 
-      const response = await fetch(`${API_URL}/api/auth/update-profile`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(formData)
-      });
+      // Merge with existing user data to preserve cover_image, avatar, etc.
+      const existingUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const updatedUser = {
+        ...existingUser,
+        ...apiUser,
+        // Ensure these are preserved from existing or API response
+        cover_image: apiUser.cover_image || existingUser.cover_image,
+        avatar: apiUser.avatar || existingUser.avatar
+      };
 
-      if (response.ok) {
-        const apiUser = await response.json();
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setUser(updatedUser);
 
-        // Merge with existing user data to preserve cover_image, avatar, etc.
-        const existingUser = JSON.parse(localStorage.getItem('user') || '{}');
-        const updatedUser = {
-          ...existingUser,
-          ...apiUser,
-          // Ensure these are preserved from existing or API response
-          cover_image: apiUser.cover_image || existingUser.cover_image,
-          avatar: apiUser.avatar || existingUser.avatar
-        };
+      // Dispatch event to update AuthSidebar
+      window.dispatchEvent(new CustomEvent('auth-change', {
+        detail: { user: updatedUser, token: localStorage.getItem('token') }
+      }));
 
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        setUser(updatedUser);
+      toast.success("Profile updated successfully!");
+      setTimeout(() => navigate(createPageUrl("Profile")), 1000);
 
-        // Dispatch event to update AuthSidebar
-        window.dispatchEvent(new CustomEvent('auth-change', {
-          detail: { user: updatedUser, token }
-        }));
-
-        toast.success("Profile updated successfully!");
-        setTimeout(() => navigate(createPageUrl("Profile")), 1000);
-      } else {
-        const error = await response.json();
-        toast.error(error.error || "Failed to update profile");
-      }
     } catch (error) {
       console.error('Update failed:', error);
-      toast.error("Failed to update profile");
+      toast.error(error.response?.data?.error || "Failed to update profile");
     } finally {
       setIsSaving(false);
     }
