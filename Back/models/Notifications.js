@@ -10,7 +10,7 @@ const NotificationSchema = new Schema({
   },
   type: {
     type: String,
-    enum: ['post_reply', 'post_like', 'post_heart', 'post_retweet', 'reply_like', 'mention', 'follow', 'moderation'],
+    enum: ['post_reply', 'post_like', 'post_heart', 'post_retweet', 'reply_like', 'mention', 'follow', 'moderation', 'level_up'],
     required: true
   },
   message: {

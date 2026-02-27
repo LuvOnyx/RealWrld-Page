@@ -21,33 +21,38 @@ function SkeletonBlock({ className = "", rounded = "rounded-lg" }) {
     );
 }
 
-// Post card skeleton
+// Post card skeleton matching GlassCard layout
 export function PostCardSkeleton() {
     return (
         <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="p-5 rounded-2xl bg-white/[0.02] border border-white/10 backdrop-blur-sm"
+            className="rounded-2xl bg-white/[0.02] border border-white/10 backdrop-blur-sm overflow-hidden h-full flex flex-col"
         >
-            <div className="flex items-start gap-4">
-                {/* Avatar */}
-                <SkeletonBlock className="w-12 h-12 shrink-0" rounded="rounded-xl" />
+            {/* Image Area */}
+            <SkeletonBlock className="h-48 w-full shrink-0" rounded="rounded-none" />
 
-                <div className="flex-1 space-y-3">
-                    {/* Title */}
-                    <SkeletonBlock className="h-5 w-3/4" />
+            {/* Content Area */}
+            <div className="p-5 flex-1 flex flex-col space-y-4">
+                {/* Title */}
+                <SkeletonBlock className="h-6 w-3/4" />
 
-                    {/* Content preview */}
-                    <div className="space-y-2">
-                        <SkeletonBlock className="h-3 w-full" />
-                        <SkeletonBlock className="h-3 w-5/6" />
-                    </div>
+                {/* Preview text */}
+                <div className="space-y-2 flex-1">
+                    <SkeletonBlock className="h-3 w-full" />
+                    <SkeletonBlock className="h-3 w-full" />
+                    <SkeletonBlock className="h-3 w-2/3" />
+                </div>
 
-                    {/* Meta */}
-                    <div className="flex items-center gap-4">
+                {/* Footer (Avatar + Stats) */}
+                <div className="pt-4 border-t border-white/5 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <SkeletonBlock className="w-6 h-6 rounded-full" />
                         <SkeletonBlock className="h-3 w-20" />
-                        <SkeletonBlock className="h-3 w-24" />
-                        <SkeletonBlock className="h-3 w-16" />
+                    </div>
+                    <div className="flex gap-3">
+                         <SkeletonBlock className="h-3 w-8" />
+                         <SkeletonBlock className="h-3 w-8" />
                     </div>
                 </div>
             </div>

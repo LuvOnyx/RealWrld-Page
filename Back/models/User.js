@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 
 const { Schema } = mongoose;
 
@@ -32,8 +32,8 @@ const UserSchema = new Schema(
     // OAuth fields
     provider: {
       type: String,
-      enum: ['local', 'discord', 'google', 'github'],
-      default: 'local',
+      enum: ["local", "discord", "google", "github"],
+      default: "local",
     },
 
     provider_id: {
@@ -43,20 +43,20 @@ const UserSchema = new Schema(
 
     full_name: {
       type: String,
-      default: '',
+      default: "",
       trim: true,
     },
 
     country: {
       type: String,
-      default: '',
+      default: "",
       trim: true,
     },
 
     role: {
       type: String,
-      enum: ['user', 'member', 'moderator', 'admin'],
-      default: 'user',
+      enum: ["user", "member", "moderator", "admin"],
+      default: "user",
     },
 
     avatar: {
@@ -70,14 +70,21 @@ const UserSchema = new Schema(
       default: null,
     },
 
+    cover_offset_y: {
+      type: Number,
+      default: 50, // Default to center (50%)
+      min: 0,
+      max: 100,
+    },
+
     card_glow_color: {
       type: String,
-      default: '#8B5CF6', // Purple default
+      default: "#8B5CF6", // Purple default
     },
 
     bio: {
       type: String,
-      default: '',
+      default: "",
       trim: true,
       maxlength: 500,
     },
@@ -85,7 +92,7 @@ const UserSchema = new Schema(
     posts: [
       {
         type: Schema.Types.ObjectId,
-        ref: 'ForumPost',
+        ref: "ForumPost",
       },
     ],
 
@@ -104,16 +111,28 @@ const UserSchema = new Schema(
     followers: [
       {
         type: Schema.Types.ObjectId,
-        ref: 'User',
+        ref: "User",
       },
     ],
+
+    followers_count: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
 
     following: [
       {
         type: Schema.Types.ObjectId,
-        ref: 'User',
+        ref: "User",
       },
     ],
+
+    following_count: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
 
     last_login: {
       type: Date,
@@ -121,112 +140,142 @@ const UserSchema = new Schema(
     },
 
     // Ranks and badges
-    ranks: [{
-      type: Schema.Types.ObjectId,
-      ref: 'Rank'
-    }],
+    ranks: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Rank",
+      },
+    ],
 
     primaryRank: {
       type: Schema.Types.ObjectId,
-      ref: 'Rank',
-      default: null
+      ref: "Rank",
+      default: null,
     },
 
     // Ban status
     isBanned: {
       type: Boolean,
-      default: false
+      default: false,
     },
 
     banReason: {
       type: String,
-      default: null
+      default: null,
     },
 
     bannedAt: {
       type: Date,
-      default: null
+      default: null,
     },
 
     bannedBy: {
       type: Schema.Types.ObjectId,
-      ref: 'User',
-      default: null
+      ref: "User",
+      default: null,
     },
 
     // Leveling System
     xp: {
       type: Number,
       default: 0,
-      min: 0
+      min: 0,
     },
 
     level: {
       type: Number,
       default: 1,
-      min: 1
+      min: 1,
     },
 
     // Achievement tracking
-    achievements: [{
-      achievement: {
-        type: Schema.Types.ObjectId,
-        ref: 'Achievement'
+    achievements: [
+      {
+        achievement: {
+          type: Schema.Types.ObjectId,
+          ref: "Achievement",
+        },
+        unlockedAt: {
+          type: Date,
+          default: Date.now,
+        },
       },
-      unlockedAt: {
-        type: Date,
-        default: Date.now
-      }
-    }],
+    ],
 
     // Activity stats for achievements
     likes_received: {
       type: Number,
       default: 0,
-      min: 0
+      min: 0,
     },
 
     likes_given: {
       type: Number,
       default: 0,
-      min: 0
+      min: 0,
     },
 
     // Streak tracking
     current_streak: {
       type: Number,
-      default: 0
+      default: 0,
     },
 
     longest_streak: {
       type: Number,
-      default: 0
+      default: 0,
     },
 
     last_active_date: {
       type: Date,
-      default: null
+      default: null,
     },
 
     total_days_active: {
       type: Number,
-      default: 1
+      default: 1,
     },
 
     // Privacy settings
     show_achievements: {
       type: Boolean,
-      default: true
+      default: true,
     },
 
     show_level: {
       type: Boolean,
-      default: true
+      default: true,
     },
 
     show_stats: {
       type: Boolean,
-      default: true
+      default: true,
+    },
+
+    show_replies: {
+      type: Boolean,
+      default: true,
+    },
+
+    show_likes: {
+      type: Boolean,
+      default: true,
+    },
+
+    show_followers: {
+      type: Boolean,
+      default: true,
+    },
+
+    // Messaging privacy
+    read_receipts: {
+      type: Boolean,
+      default: true,
+    },
+
+    accepts_message_requests: {
+      type: Boolean,
+      default: true,
     },
 
     created_at: {
@@ -236,17 +285,17 @@ const UserSchema = new Schema(
   },
   {
     timestamps: true, // adds createdAt & updatedAt
-  }
+  },
 );
 
 /**
  * Pre-save hook: hash password for local users only.
  */
-UserSchema.pre('save', async function () {
+UserSchema.pre("save", async function () {
   // If password is not modified, missing, or this is an OAuth user, skip hashing
-  const isLocal = !this.provider || this.provider === 'local';
+  const isLocal = !this.provider || this.provider === "local";
 
-  if (!isLocal || !this.isModified('password') || !this.password) {
+  if (!isLocal || !this.isModified("password") || !this.password) {
     return;
   }
 
@@ -268,6 +317,38 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
 };
 
 /**
+ * Helper method to calculate XP needed for next level
+ */
+UserSchema.methods.getXpNeeded = function () {
+  // Linear scaling: Level 1 requires 100, Level 2 requires 200, etc.
+  // Formula: Level * 100
+  return this.level * 100;
+};
+
+/**
+ * Helper method to add XP and handle leveling up
+ * Returns true if leveled up
+ */
+UserSchema.methods.addXp = function (amount) {
+  this.xp += amount;
+  let leveledUp = false;
+
+  // Loop in case of massive XP gain (multiple levels)
+  while (true) {
+    const needed = this.getXpNeeded();
+    if (this.xp >= needed) {
+      this.xp -= needed;
+      this.level += 1;
+      leveledUp = true;
+    } else {
+      break;
+    }
+  }
+
+  return leveledUp;
+};
+
+/**
  * Indexes
  * Only define compound indexes here (single-field indexes auto-created by unique/index flags)
  */
@@ -278,7 +359,7 @@ UserSchema.index(
   {
     unique: true,
     partialFilterExpression: { provider_id: { $exists: true, $ne: null } },
-  }
+  },
 );
 
-export default mongoose.models.User || mongoose.model('User', UserSchema);
+export default mongoose.models.User || mongoose.model("User", UserSchema);

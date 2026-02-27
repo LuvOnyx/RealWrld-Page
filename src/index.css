@@ -86,4 +86,13 @@
     background: rgba(139, 92, 246, 0.3);
     color: white;
   }
+
+  /* Utility: No Scrollbar */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }

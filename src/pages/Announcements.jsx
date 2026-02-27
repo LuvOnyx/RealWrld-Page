@@ -72,7 +72,7 @@ export default function Announcements() {
                 </div>
                 
                 <div className="relative p-8 md:p-12 max-w-3xl">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 text-xs font-bold uppercase tracking-wider mb-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 text-xs font-bold uppercase tracking-wider mb-4 animate-pulse shadow-lg shadow-yellow-500/20">
                     <Star className="w-3 h-3" /> Featured Update
                   </div>
                   <h2 className="text-3xl md:text-5xl font-black text-white mb-6 leading-tight group-hover:text-purple-300 transition-colors">
@@ -81,17 +81,17 @@ export default function Announcements() {
                   <p className="text-lg text-gray-300 mb-8 leading-relaxed line-clamp-3 max-w-2xl">
                     {featured.content?.replace(/<[^>]*>/g, '')}
                   </p>
-                  <div className="flex items-center gap-4 text-sm text-gray-400">
-                    <span className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-4 text-sm text-gray-400">
+                    <span className="flex items-center gap-2 min-w-0">
                         {featured.author?.avatar ? (
-                            <img src={featured.author.avatar} className="w-6 h-6 rounded-full object-cover" />
+                            <img src={featured.author.avatar} alt={featured.author.username} className="w-6 h-6 rounded-full object-cover shrink-0" />
                         ) : (
-                            <div className="w-6 h-6 rounded-full bg-gray-700" />
+                            <div className="w-6 h-6 rounded-full bg-gray-700 shrink-0" />
                         )}
-                      {featured.author?.username || 'Admin'}
+                      <span className="truncate">{featured.author?.username || 'Admin'}</span>
                     </span>
-                    <span>•</span>
-                    <span>{formatDistanceToNow(new Date(featured.createdAt), { addSuffix: true })}</span>
+                    <span className="hidden sm:inline">•</span>
+                    <span className="truncate">{formatDistanceToNow(new Date(featured.createdAt), { addSuffix: true })}</span>
                   </div>
                 </div>
               </GlassCard>

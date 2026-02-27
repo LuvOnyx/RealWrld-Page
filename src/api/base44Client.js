@@ -1,17 +1,17 @@
-import axios from 'axios';
+import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
+const API_URL = import.meta.env.VITE_API_URL || "https://digitalrizz.com/api";
 
 // Create axios instance with auth interceptor
 const api = axios.create({
   baseURL: API_URL,
-  headers: { 'Content-Type': 'application/json' },
-  withCredentials: true
+  headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -24,48 +24,83 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // Token expired or invalid
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 // Auth helpers
 const auth = {
   isAuthenticated: async () => {
-    const token = localStorage.getItem('token');
-    const user = localStorage.getItem('user');
+    const token = localStorage.getItem("token");
+    const user = localStorage.getItem("user");
     return !!(token && user);
   },
   me: async () => {
-    const response = await api.get('/auth/me');
+    const response = await api.get("/auth/me");
     return response.data;
   },
   updateMe: async (data) => {
-    const response = await api.patch('/auth/update-profile', data);
-    localStorage.setItem('user', JSON.stringify(response.data));
+    const response = await api.patch("/auth/update-profile", data);
+    localStorage.setItem("user", JSON.stringify(response.data));
     return response.data;
   },
   uploadAvatar: async (formData) => {
-    const response = await api.post('/uploads/avatar', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    const response = await api.post("/uploads/avatar", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
     return response.data;
   },
   uploadCover: async (formData) => {
-    const response = await api.post('/uploads/cover', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    const response = await api.post("/uploads/cover", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
     return response.data;
-  }
+  },
+};
+
+// User API (Public)
+const User = {
+  list: async () => {
+    const response = await api.get("/users");
+    return response.data; // Assuming /users returns a list
+  },
+  get: async (id) => {
+    const response = await api.get(`/users/${id}`);
+    return response.data;
+  },
+  // Social / Follow System
+  follow: async (userId) => {
+    const response = await api.post(`/users/${userId}/follow`);
+    return response.data;
+  },
+  unfollow: async (userId) => {
+    const response = await api.delete(`/users/${userId}/follow`);
+    return response.data;
+  },
+  getFollowers: async (userId) => {
+    const response = await api.get(`/users/${userId}/followers`);
+    return response.data;
+  },
+  getFollowing: async (userId) => {
+    const response = await api.get(`/users/${userId}/following`);
+    return response.data;
+  },
 };
 
 // Forum Posts API
 const ForumPost = {
-  list: async (sort = '-createdAt', category = 'all', page = 1, limit = 20) => {
-    const response = await api.get('/posts', {
-      params: { sort, category, page, limit }
+  list: async (
+    sort = "-createdAt",
+    category = "all",
+    page = 1,
+    limit = 20,
+    search = "",
+  ) => {
+    const response = await api.get("/posts", {
+      params: { sort, category, page, limit, search },
     });
     return response.data.posts;
   },
@@ -76,7 +111,7 @@ const ForumPost = {
   },
 
   create: async (data) => {
-    const response = await api.post('/posts', data);
+    const response = await api.post("/posts", data);
     return response.data;
   },
 
@@ -117,17 +152,17 @@ const ForumPost = {
 
   getUserPosts: async (userId, page = 1, limit = 10) => {
     const response = await api.get(`/posts/user/${userId}`, {
-      params: { page, limit }
+      params: { page, limit },
     });
     return response.data;
-  }
+  },
 };
 
 // Replies/Comments API
 const Reply = {
   list: async (postId, page = 1, limit = 50) => {
     const response = await api.get(`/replies/post/${postId}`, {
-      params: { page, limit }
+      params: { page, limit },
     });
     return response.data.replies;
   },
@@ -135,7 +170,7 @@ const Reply = {
   create: async (postId, content, parentReplyId = null) => {
     const response = await api.post(`/replies/post/${postId}`, {
       content,
-      parentReplyId
+      parentReplyId,
     });
     return response.data;
   },
@@ -153,13 +188,18 @@ const Reply = {
   like: async (id) => {
     const response = await api.post(`/replies/${id}/like`);
     return response.data;
-  }
+  },
+
+  heart: async (id) => {
+    const response = await api.post(`/replies/${id}/heart`);
+    return response.data;
+  },
 };
 
 // Categories API
 const ForumCategory = {
   list: async () => {
-    const response = await api.get('/categories');
+    const response = await api.get("/categories");
     return response.data;
   },
 
@@ -169,7 +209,7 @@ const ForumCategory = {
   },
 
   create: async (data) => {
-    const response = await api.post('/categories', data);
+    const response = await api.post("/categories", data);
     return response.data;
   },
 
@@ -184,22 +224,22 @@ const ForumCategory = {
   },
 
   seed: async () => {
-    const response = await api.post('/categories/seed');
+    const response = await api.post("/categories/seed");
     return response.data;
-  }
+  },
 };
 
 // Notifications API
 const Notification = {
   list: async (page = 1, limit = 20, unreadOnly = false) => {
-    const response = await api.get('/notifications', {
-      params: { page, limit, unreadOnly }
+    const response = await api.get("/notifications", {
+      params: { page, limit, unreadOnly },
     });
     return response.data;
   },
 
   filter: async (params = {}) => {
-    const response = await api.get('/notifications', { params });
+    const response = await api.get("/notifications", { params });
     return response.data.notifications;
   },
 
@@ -209,7 +249,7 @@ const Notification = {
   },
 
   markAllRead: async () => {
-    const response = await api.post('/notifications/read-all');
+    const response = await api.post("/notifications/read-all");
     return response.data;
   },
 
@@ -226,32 +266,32 @@ const Notification = {
   create: async (data) => {
     // Notifications are created server-side only
     return data;
-  }
+  },
 };
 
 // Moderation Log API
 const ModerationLog = {
-  list: async (sort = '-created_date', limit = 100) => {
-    const response = await api.get('/moderation-logs', {
-      params: { sort, limit }
+  list: async (sort = "-created_date", limit = 100) => {
+    const response = await api.get("/admin/moderation-logs", {
+      params: { sort, limit },
     });
     return response.data.logs;
   },
-  
+
   filter: async (params = {}) => {
-    const response = await api.get('/moderation-logs', { params });
+    const response = await api.get("/admin/moderation-logs", { params });
     return response.data.logs;
   },
 
   create: async (data) => {
-    const response = await api.post('/moderation-logs', data);
+    const response = await api.post("/admin/moderation-logs", data);
     return response.data;
-  }
+  },
 };
 
 // App Logs (stub for compatibility)
 const appLogs = {
-  logUserInApp: async () => { }
+  logUserInApp: async () => {},
 };
 
 // Export the base44-compatible interface
@@ -261,10 +301,11 @@ export const base44 = {
     ForumPost,
     Reply,
     ForumCategory,
+    User,
     Notification,
-    ModerationLog
+    ModerationLog,
   },
-  appLogs
+  appLogs,
 };
 
 export default base44;

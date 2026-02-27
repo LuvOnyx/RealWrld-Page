@@ -24,7 +24,7 @@ export default function ModerationMenu({ post, user, type = "post" }) {
   const [deleteReason, setDeleteReason] = useState("");
   const queryClient = useQueryClient();
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === "admin";
   const isAuthor = post?.author_email === user?.email;
 
   if (!isAdmin && !isAuthor) return null;
@@ -38,44 +38,48 @@ export default function ModerationMenu({ post, user, type = "post" }) {
       target_id: targetId,
       target_title: post.title || post.content?.substring(0, 50),
       reason,
-      details: JSON.stringify({ timestamp: new Date().toISOString() })
+      details: JSON.stringify({ timestamp: new Date().toISOString() }),
     });
   };
 
   const pinMutation = useMutation({
     mutationFn: async () => {
-      await base44.entities.ForumPost.update(post.id, { is_pinned: !post.is_pinned });
-      await logAction(post.is_pinned ? 'unpin' : 'pin', 'post', post.id);
+      await base44.entities.ForumPost.update(post.id, {
+        is_pinned: !post.is_pinned,
+      });
+      await logAction(post.is_pinned ? "unpin" : "pin", "post", post.id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-    }
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+    },
   });
 
   const lockMutation = useMutation({
     mutationFn: async () => {
-      await base44.entities.ForumPost.update(post.id, { is_locked: !post.is_locked });
-      await logAction(post.is_locked ? 'unlock' : 'lock', 'post', post.id);
+      await base44.entities.ForumPost.update(post.id, {
+        is_locked: !post.is_locked,
+      });
+      await logAction(post.is_locked ? "unlock" : "lock", "post", post.id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-    }
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const entity = type === 'post' ? 'ForumPost' : 'Reply';
+      const entity = type === "post" ? "ForumPost" : "Reply";
       await base44.entities[entity].delete(post.id);
       await logAction(`delete_${type}`, type, post.id, deleteReason);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-      queryClient.invalidateQueries(['replies']);
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+      queryClient.invalidateQueries({ queryKey: ["replies"] });
       setShowDeleteDialog(false);
-    }
+    },
   });
 
   return (
@@ -86,29 +90,32 @@ export default function ModerationMenu({ post, user, type = "post" }) {
             <MoreVertical className="w-4 h-4 text-gray-400" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="bg-gray-900 border-white/10" align="end">
-          {isAdmin && type === 'post' && (
+        <DropdownMenuContent
+          className="bg-gray-900 border-white/10"
+          align="end"
+        >
+          {isAdmin && type === "post" && (
             <>
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 onClick={() => pinMutation.mutate()}
                 className="text-white hover:bg-white/5 cursor-pointer"
               >
                 <Pin className="w-4 h-4 mr-2" />
-                {post.is_pinned ? 'Unpin' : 'Pin'} Post
+                {post.is_pinned ? "Unpin" : "Pin"} Post
               </DropdownMenuItem>
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 onClick={() => lockMutation.mutate()}
                 className="text-white hover:bg-white/5 cursor-pointer"
               >
                 <Lock className="w-4 h-4 mr-2" />
-                {post.is_locked ? 'Unlock' : 'Lock'} Thread
+                {post.is_locked ? "Unlock" : "Lock"} Thread
               </DropdownMenuItem>
               <DropdownMenuSeparator className="bg-white/10" />
             </>
           )}
-          
+
           {(isAdmin || isAuthor) && (
-            <DropdownMenuItem 
+            <DropdownMenuItem
               onClick={() => setShowDeleteDialog(true)}
               className="text-red-400 hover:bg-red-500/10 cursor-pointer"
             >
@@ -126,7 +133,8 @@ export default function ModerationMenu({ post, user, type = "post" }) {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-gray-400">
-              This action cannot be undone. The {type} will be permanently deleted.
+              This action cannot be undone. The {type} will be permanently
+              deleted.
             </p>
             {isAdmin && (
               <div>
@@ -141,10 +149,13 @@ export default function ModerationMenu({ post, user, type = "post" }) {
               </div>
             )}
             <div className="flex justify-end gap-3">
-              <NeonButton variant="secondary" onClick={() => setShowDeleteDialog(false)}>
+              <NeonButton
+                variant="secondary"
+                onClick={() => setShowDeleteDialog(false)}
+              >
                 Cancel
               </NeonButton>
-              <NeonButton 
+              <NeonButton
                 onClick={() => deleteMutation.mutate()}
                 className="bg-red-600 hover:bg-red-700"
               >

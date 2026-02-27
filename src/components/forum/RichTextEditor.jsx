@@ -24,23 +24,23 @@ import {
   Eye,
   Edit3,
   AtSign,
-  Upload
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com/api';
+const API_URL = import.meta.env.VITE_API_URL || "https://digitalrizz.com/api";
 
 // Create axios instance
 const api = axios.create({
   baseURL: API_URL,
-  headers: { 'Content-Type': 'application/json' },
-  withCredentials: true
+  headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -49,10 +49,74 @@ api.interceptors.request.use((config) => {
 
 // Expanded emoji categories
 const emojiCategories = {
-  "Smileys": ["😀", "😂", "😊", "😍", "🥰", "😎", "🤔", "😅", "🤩", "😇", "🥳", "😏", "😌", "🙃", "😶"],
-  "Gestures": ["👍", "👎", "👏", "🙌", "🤝", "✌️", "🤞", "🤙", "👋", "💪", "🫡", "🫶", "🙏", "👊", "✊"],
-  "Hearts": ["❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💕", "💖", "💗", "💓", "💝", "💘", "❣️"],
-  "Objects": ["🔥", "✨", "⭐", "💯", "🚀", "🎮", "🎉", "🎊", "🏆", "💎", "🎯", "⚡", "💥", "🌟", "🔔"]
+  Smileys: [
+    "😀",
+    "😂",
+    "😊",
+    "😍",
+    "🥰",
+    "😎",
+    "🤔",
+    "😅",
+    "🤩",
+    "😇",
+    "🥳",
+    "😏",
+    "😌",
+    "🙃",
+    "😶",
+  ],
+  Gestures: [
+    "👍",
+    "👎",
+    "👏",
+    "🙌",
+    "🤝",
+    "✌️",
+    "🤞",
+    "🤙",
+    "👋",
+    "💪",
+    "🫡",
+    "🫶",
+    "🙏",
+    "👊",
+    "✊",
+  ],
+  Hearts: [
+    "❤️",
+    "🧡",
+    "💛",
+    "💚",
+    "💙",
+    "💜",
+    "🖤",
+    "🤍",
+    "💕",
+    "💖",
+    "💗",
+    "💓",
+    "💝",
+    "💘",
+    "❣️",
+  ],
+  Objects: [
+    "🔥",
+    "✨",
+    "⭐",
+    "💯",
+    "🚀",
+    "🎮",
+    "🎉",
+    "🎊",
+    "🏆",
+    "💎",
+    "🎯",
+    "⚡",
+    "💥",
+    "🌟",
+    "🔔",
+  ],
 };
 
 export default function RichTextEditor({
@@ -63,12 +127,14 @@ export default function RichTextEditor({
   images = [],
   onImageRemove,
   showMentions = true,
-  minHeight = "150px"
+  onMentionsChange, // Callback to return list of mentioned user IDs
+  minHeight = "150px",
 }) {
   const [uploading, setUploading] = useState(false);
   const [mentionSearch, setMentionSearch] = useState("");
   const [showMentionSuggestions, setShowMentionSuggestions] = useState(false);
   const [mentionUsers, setMentionUsers] = useState([]);
+  const [mentionedUserIds, setMentionedUserIds] = useState(new Set()); // Track unique IDs
   const [cursorPosition, setCursorPosition] = useState(0);
   const [isPreview, setIsPreview] = useState(false);
   const [showLinkInput, setShowLinkInput] = useState(false);
@@ -86,10 +152,12 @@ export default function RichTextEditor({
 
   const fetchUsers = async () => {
     try {
-      const response = await api.get(`/messages/users/search?q=${mentionSearch}`);
+      const response = await api.get(
+        `/messages/users/search?q=${mentionSearch}`,
+      );
       setMentionUsers(response.data.slice(0, 5));
     } catch (error) {
-      console.error('Failed to fetch users:', error);
+      console.error("Failed to fetch users:", error);
     }
   };
 
@@ -117,10 +185,19 @@ export default function RichTextEditor({
     const mentionMatch = textBeforeCursor.match(/@(\w*)$/);
 
     if (mentionMatch) {
-      const beforeMention = textBeforeCursor.substring(0, textBeforeCursor.lastIndexOf('@'));
+      const beforeMention = textBeforeCursor.substring(
+        0,
+        textBeforeCursor.lastIndexOf("@"),
+      );
       const mention = `@${user.username || user.full_name} `;
       onChange(beforeMention + mention + textAfterCursor);
       setShowMentionSuggestions(false);
+
+      // Track mentioned user
+      const newMentionedIds = new Set(mentionedUserIds);
+      newMentionedIds.add(user._id || user.id);
+      setMentionedUserIds(newMentionedIds);
+      onMentionsChange?.(Array.from(newMentionedIds));
 
       setTimeout(() => {
         textareaRef.current?.focus();
@@ -135,7 +212,12 @@ export default function RichTextEditor({
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const selectedText = value.substring(start, end);
-    const newText = value.substring(0, start) + before + selectedText + after + value.substring(end);
+    const newText =
+      value.substring(0, start) +
+      before +
+      selectedText +
+      after +
+      value.substring(end);
 
     onChange(newText);
 
@@ -180,7 +262,7 @@ export default function RichTextEditor({
     setUploading(true);
     try {
       // For now, create object URLs - in production, upload to server
-      const urls = files.map(file => URL.createObjectURL(file));
+      const urls = files.map((file) => URL.createObjectURL(file));
       onImageUpload?.(urls);
       toast.success(`${files.length} image(s) attached`);
     } catch (error) {
@@ -192,7 +274,8 @@ export default function RichTextEditor({
 
   // Simple markdown to HTML for preview
   const renderPreview = (text) => {
-    if (!text) return <span className="text-gray-500 italic">Nothing to preview</span>;
+    if (!text)
+      return <span className="text-gray-500 italic">Nothing to preview</span>;
 
     let html = text
       // Bold
@@ -200,16 +283,31 @@ export default function RichTextEditor({
       // Italic
       .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
       // Code
-      .replace(/`(.*?)`/g, '<code class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-sm">$1</code>')
+      .replace(
+        /`(.*?)`/g,
+        '<code class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-sm">$1</code>',
+      )
       // Links
-      .replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" class="text-purple-400 hover:underline" target="_blank">$1</a>')
+      .replace(
+        /\[(.*?)\]\((.*?)\)/g,
+        '<a href="$2" class="text-purple-400 hover:underline" target="_blank">$1</a>',
+      )
       // Headings
-      .replace(/^## (.*?)$/gm, '<h2 class="text-xl font-bold mt-4 mb-2">$1</h2>')
-      .replace(/^# (.*?)$/gm, '<h1 class="text-2xl font-bold mt-4 mb-2">$1</h1>')
+      .replace(
+        /^## (.*?)$/gm,
+        '<h2 class="text-xl font-bold mt-4 mb-2">$1</h2>',
+      )
+      .replace(
+        /^# (.*?)$/gm,
+        '<h1 class="text-2xl font-bold mt-4 mb-2">$1</h1>',
+      )
       // Blockquotes
-      .replace(/^> (.*?)$/gm, '<blockquote class="border-l-4 border-purple-500 pl-4 italic text-gray-400">$1</blockquote>')
+      .replace(
+        /^> (.*?)$/gm,
+        '<blockquote class="border-l-4 border-purple-500 pl-4 italic text-gray-400">$1</blockquote>',
+      )
       // Line breaks
-      .replace(/\n/g, '<br />');
+      .replace(/\n/g, "<br />");
 
     return <div dangerouslySetInnerHTML={{ __html: html }} />;
   };
@@ -221,10 +319,11 @@ export default function RichTextEditor({
       onClick={onClick}
       disabled={disabled}
       title={label}
-      className={`p-2 rounded-lg transition-all ${active
-          ? 'bg-purple-500/20 text-purple-400'
-          : 'text-gray-400 hover:text-white hover:bg-white/5'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+      className={`p-2 rounded-lg transition-all ${
+        active
+          ? "bg-purple-500/20 text-purple-400"
+          : "text-gray-400 hover:text-white hover:bg-white/5"
+      } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
     >
       <Icon className="w-4 h-4" />
     </button>
@@ -244,18 +343,42 @@ export default function RichTextEditor({
       <div className="flex flex-wrap items-center gap-1 p-2 rounded-xl bg-white/5 border border-white/10">
         {/* Text Formatting */}
         <div className="flex items-center gap-1">
-          <ToolButton icon={Bold} onClick={() => insertText("**", "**")} label="Bold" />
-          <ToolButton icon={Italic} onClick={() => insertText("*", "*")} label="Italic" />
-          <ToolButton icon={Code} onClick={() => insertText("`", "`")} label="Code" />
-          <ToolButton icon={Quote} onClick={() => insertText("> ")} label="Quote" />
+          <ToolButton
+            icon={Bold}
+            onClick={() => insertText("**", "**")}
+            label="Bold"
+          />
+          <ToolButton
+            icon={Italic}
+            onClick={() => insertText("*", "*")}
+            label="Italic"
+          />
+          <ToolButton
+            icon={Code}
+            onClick={() => insertText("`", "`")}
+            label="Code"
+          />
+          <ToolButton
+            icon={Quote}
+            onClick={() => insertText("> ")}
+            label="Quote"
+          />
         </div>
 
         <div className="w-px h-6 bg-white/10 mx-1" />
 
         {/* Lists */}
         <div className="flex items-center gap-1">
-          <ToolButton icon={List} onClick={() => insertText("- ")} label="Bullet List" />
-          <ToolButton icon={ListOrdered} onClick={() => insertText("1. ")} label="Numbered List" />
+          <ToolButton
+            icon={List}
+            onClick={() => insertText("- ")}
+            label="Bullet List"
+          />
+          <ToolButton
+            icon={ListOrdered}
+            onClick={() => insertText("1. ")}
+            label="Numbered List"
+          />
         </div>
 
         <div className="w-px h-6 bg-white/10 mx-1" />
@@ -320,10 +443,11 @@ export default function RichTextEditor({
                   key={category}
                   type="button"
                   onClick={() => setActiveEmojiCategory(category)}
-                  className={`px-2 py-1 text-xs rounded-lg whitespace-nowrap transition-colors ${activeEmojiCategory === category
-                      ? 'bg-purple-500/20 text-purple-400'
-                      : 'text-gray-400 hover:text-white'
-                    }`}
+                  className={`px-2 py-1 text-xs rounded-lg whitespace-nowrap transition-colors ${
+                    activeEmojiCategory === category
+                      ? "bg-purple-500/20 text-purple-400"
+                      : "text-gray-400 hover:text-white"
+                  }`}
                 >
                   {category}
                 </button>
@@ -374,13 +498,18 @@ export default function RichTextEditor({
         <button
           type="button"
           onClick={() => setIsPreview(!isPreview)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${isPreview
-              ? 'bg-purple-500/20 text-purple-400'
-              : 'text-gray-400 hover:text-white hover:bg-white/5'
-            }`}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            isPreview
+              ? "bg-purple-500/20 text-purple-400"
+              : "text-gray-400 hover:text-white hover:bg-white/5"
+          }`}
         >
-          {isPreview ? <Edit3 className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-          {isPreview ? 'Edit' : 'Preview'}
+          {isPreview ? (
+            <Edit3 className="w-3 h-3" />
+          ) : (
+            <Eye className="w-3 h-3" />
+          )}
+          {isPreview ? "Edit" : "Preview"}
         </button>
 
         {/* Mention Hint */}
@@ -441,7 +570,11 @@ export default function RichTextEditor({
               >
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600/30 to-blue-500/30 flex items-center justify-center overflow-hidden">
                   {user.avatar ? (
-                    <img src={user.avatar} alt="" className="w-full h-full object-cover" />
+                    <img
+                      src={user.avatar}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <span className="text-sm font-bold text-purple-400">
                       {user.username?.[0]?.toUpperCase() || "?"}
@@ -449,7 +582,9 @@ export default function RichTextEditor({
                   )}
                 </div>
                 <div>
-                  <p className="font-medium">{user.full_name || user.username}</p>
+                  <p className="font-medium">
+                    {user.full_name || user.username}
+                  </p>
                   <p className="text-xs text-gray-500">@{user.username}</p>
                 </div>
               </button>
@@ -458,11 +593,18 @@ export default function RichTextEditor({
         )}
       </div>
 
+      <div className="flex justify-between items-start px-1">
+        <p className="text-xs text-gray-500">Markdown is supported</p>
+      </div>
+
       {/* Image Preview */}
       {images?.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {images.map((url, i) => (
-            <div key={i} className="relative group rounded-xl overflow-hidden border border-white/10">
+            <div
+              key={i}
+              className="relative group rounded-xl overflow-hidden border border-white/10"
+            >
               <img src={url} alt="" className="w-full h-24 object-cover" />
               {onImageRemove && (
                 <button

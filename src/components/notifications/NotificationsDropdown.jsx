@@ -46,7 +46,7 @@ export default function NotificationsDropdown() {
             await api.patch(`/notifications/${notificationId}/read`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ["notifications"] });
         }
     });
 
@@ -55,7 +55,7 @@ export default function NotificationsDropdown() {
             await api.post('/notifications/read-all');
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ["notifications"] });
         }
     });
 

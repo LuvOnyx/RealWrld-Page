@@ -5,22 +5,44 @@ import NeonButton from "@/components/ui/NeonButton";
 import GlassCard from "@/components/ui/GlassCard";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import RankBadge from "@/components/ui/RankBadge";
-import { User, LogOut, Crown, MessageSquare, Clock, Settings, AlertCircle, Mail, Zap, TrendingUp, Trophy, Sparkles } from "lucide-react";
+import LevelBadge from "@/components/gamification/LevelBadge";
+import LevelProgressBar from "@/components/gamification/LevelProgressBar";
+import {
+  calculateLevel,
+  calculateXpForLevel,
+  getNextLevelXp,
+  getLevelProgress,
+} from "@/utils/levelUtils";
+import {
+  User,
+  LogOut,
+  Crown,
+  MessageSquare,
+  Clock,
+  Settings,
+  AlertCircle,
+  Mail,
+  Zap,
+  TrendingUp,
+  Trophy,
+  Sparkles,
+} from "lucide-react";
 import { createPageUrl } from "@/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
+import { formatDistanceToNow } from "date-fns";
 import logoIcon from "@/assets/logo-icon.png";
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://digitalrizz.com';
+const API_URL = import.meta.env.VITE_API_URL || "https://digitalrizz.com";
 
 const api = axios.create({
   baseURL: API_URL,
-  headers: { 'Content-Type': 'application/json' },
-  withCredentials: true
+  headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -35,14 +57,45 @@ export default function AuthSidebar({ onItemClick }) {
 
   // Get unread message count
   const { data: messageCountData } = useQuery({
-    queryKey: ['unreadMessages', user?.id],
+    queryKey: ["unreadMessages", user?.id],
     queryFn: async () => {
-      const response = await api.get('/messages/unread-count');
+      const response = await api.get("/messages/unread-count");
       return response.data;
     },
     enabled: !!user,
-    refetchInterval: 30000
+    refetchInterval: 30000,
   });
+
+  // Fetch recent activity
+  const [activities, setActivities] = useState([]);
+
+  const fetchActivities = async () => {
+    try {
+      const response = await api.get("/activity/recent");
+      setActivities(response.data);
+    } catch (e) {
+      console.error("Failed to fetch activity:", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchActivities();
+    const interval = setInterval(fetchActivities, 60000); // Update every minute
+    return () => clearInterval(interval);
+  }, []);
+
+  const getAvatarUrl = (avatarPath) => {
+    if (!avatarPath) return null;
+    if (avatarPath.startsWith("http") || avatarPath.startsWith("data:"))
+      return avatarPath;
+
+    // Handle relative paths
+    const baseUrl = API_URL.endsWith("/api") ? API_URL.slice(0, -4) : API_URL;
+    const cleanPath = avatarPath.startsWith("/")
+      ? avatarPath
+      : `/${avatarPath}`;
+    return `${baseUrl}${cleanPath}`;
+  };
 
   const unreadMessages = messageCountData?.unreadCount || 0;
 
@@ -51,7 +104,7 @@ export default function AuthSidebar({ onItemClick }) {
       setIsLoading(true);
       setError(null);
 
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
         setUser(null);
         setIsLoading(false);
@@ -61,28 +114,28 @@ export default function AuthSidebar({ onItemClick }) {
       try {
         const response = await fetch(`${API_URL}/auth/me`, {
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
           },
-          credentials: 'include'
+          credentials: "include",
         });
 
         if (response.ok) {
           const userData = await response.json();
           setUser(userData);
-          localStorage.setItem('user', JSON.stringify(userData));
+          localStorage.setItem("user", JSON.stringify(userData));
         } else if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
           setUser(null);
         }
       } catch (fetchError) {
-        console.error('Failed to validate token:', fetchError);
-        const storedUser = localStorage.getItem('user');
+        console.error("Failed to validate token:", fetchError);
+        const storedUser = localStorage.getItem("user");
         if (storedUser) {
           try {
             setUser(JSON.parse(storedUser));
-          } catch (e) { }
+          } catch (e) {}
         }
       }
     } finally {
@@ -100,24 +153,27 @@ export default function AuthSidebar({ onItemClick }) {
       }
     };
 
-    window.addEventListener('auth-change', handleAuthChange);
+    window.addEventListener("auth-change", handleAuthChange);
 
-    const refreshInterval = setInterval(() => {
-      const token = localStorage.getItem('token');
-      if (token) checkAuth();
-    }, 5 * 60 * 1000);
+    const refreshInterval = setInterval(
+      () => {
+        const token = localStorage.getItem("token");
+        if (token) checkAuth();
+      },
+      5 * 60 * 1000,
+    );
 
     return () => {
       clearInterval(refreshInterval);
-      window.removeEventListener('auth-change', handleAuthChange);
+      window.removeEventListener("auth-change", handleAuthChange);
     };
   }, [checkAuth]);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setUser(null);
-    navigate('/home');
+    navigate("/home");
   };
 
   if (isLoading) {
@@ -163,8 +219,11 @@ export default function AuthSidebar({ onItemClick }) {
             transition={{ delay: 0.2 }}
             className="mt-6 space-y-2"
           >
-            {[1, 2, 3].map(i => (
-              <div key={i} className="h-12 rounded-xl bg-white/[0.02] border border-white/10 animate-pulse" />
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-12 rounded-xl bg-white/[0.02] border border-white/10 animate-pulse"
+              />
             ))}
           </motion.div>
         </div>
@@ -175,13 +234,15 @@ export default function AuthSidebar({ onItemClick }) {
   return (
     <aside className="fixed right-0 top-0 h-full w-72 z-40 overflow-y-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
       <div className="min-h-full bg-gradient-to-b from-black/80 via-blue-950/20 to-black/80 backdrop-blur-2xl border-l border-white/5 p-6">
-        
         {error && (
           <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="text-xs text-red-400">{error}</p>
-              <button onClick={checkAuth} className="text-xs text-red-300 hover:text-red-200 underline mt-1">
+              <button
+                onClick={checkAuth}
+                className="text-xs text-red-300 hover:text-red-200 underline mt-1"
+              >
                 Retry
               </button>
             </div>
@@ -204,7 +265,11 @@ export default function AuthSidebar({ onItemClick }) {
                   {/* Base: gradient fallback or cover image */}
                   {user.cover_image ? (
                     <img
-                      src={user.cover_image.startsWith('/api') ? API_URL + user.cover_image : user.cover_image}
+                      src={
+                        user.cover_image.startsWith("/api")
+                          ? API_URL + user.cover_image
+                          : user.cover_image
+                      }
                       alt="Cover"
                       className="absolute inset-0 w-full h-full object-cover"
                       loading="lazy"
@@ -212,7 +277,9 @@ export default function AuthSidebar({ onItemClick }) {
                   ) : (
                     <div
                       className="absolute inset-0"
-                      style={{ background: `linear-gradient(135deg, ${user.card_glow_color || '#8B5CF6'}20, transparent)` }}
+                      style={{
+                        background: `linear-gradient(135deg, ${user.card_glow_color || "#8B5CF6"}20, transparent)`,
+                      }}
                     />
                   )}
                   {/* Overlay gradient for readability */}
@@ -222,8 +289,8 @@ export default function AuthSidebar({ onItemClick }) {
                   <div
                     className="absolute inset-0 pointer-events-none"
                     style={{
-                      background: `linear-gradient(135deg, ${user.card_glow_color || '#8B5CF6'}, ${user.card_glow_color || '#8B5CF6'}80 50%, transparent)`,
-                      opacity: user.glow_opacity ?? 0.7
+                      background: `linear-gradient(135deg, ${user.card_glow_color || "#8B5CF6"}, ${user.card_glow_color || "#8B5CF6"}80 50%, transparent)`,
+                      opacity: user.glow_opacity ?? 0.7,
                     }}
                   />
 
@@ -231,22 +298,22 @@ export default function AuthSidebar({ onItemClick }) {
                   <motion.div
                     className="absolute -top-20 -right-20 w-40 h-40 rounded-full"
                     style={{
-                      background: `radial-gradient(circle, ${user.card_glow_color || '#8B5CF6'}40, transparent 70%)`
+                      background: `radial-gradient(circle, ${user.card_glow_color || "#8B5CF6"}40, transparent 70%)`,
                     }}
                     animate={{
                       scale: [1, 1.3, 1],
-                      opacity: [0.4, 0.7, 0.4]
+                      opacity: [0.4, 0.7, 0.4],
                     }}
                     transition={{ duration: 4, repeat: Infinity }}
                   />
                   <motion.div
                     className="absolute -bottom-10 -left-10 w-32 h-32 rounded-full"
                     style={{
-                      background: `radial-gradient(circle, ${user.card_glow_color || '#8B5CF6'}30, transparent 70%)`
+                      background: `radial-gradient(circle, ${user.card_glow_color || "#8B5CF6"}30, transparent 70%)`,
                     }}
                     animate={{
                       scale: [1, 1.2, 1],
-                      opacity: [0.3, 0.6, 0.3]
+                      opacity: [0.3, 0.6, 0.3],
                     }}
                     transition={{ duration: 5, repeat: Infinity, delay: 1 }}
                   />
@@ -266,20 +333,27 @@ export default function AuthSidebar({ onItemClick }) {
                             ? `linear-gradient(135deg, ${user.primaryRank.gradientFrom}, ${user.primaryRank.gradientTo || user.primaryRank.color})`
                             : user.primaryRank?.color
                               ? `linear-gradient(135deg, ${user.primaryRank.color}, ${user.primaryRank.color}80)`
-                              : 'linear-gradient(135deg, #8B5CF6, #3B82F6)',
+                              : "linear-gradient(135deg, #8B5CF6, #3B82F6)",
                           boxShadow: user.primaryRank?.color
                             ? `0 0 20px ${user.primaryRank.color}40`
-                            : '0 0 20px rgba(139, 92, 246, 0.4)'
+                            : "0 0 20px rgba(139, 92, 246, 0.4)",
                         }}
                       >
                         {user.avatar ? (
                           <img
-                            src={user.avatar.startsWith('/api') ? API_URL + user.avatar : user.avatar}
+                            src={
+                              user.avatar.startsWith("/api")
+                                ? API_URL + user.avatar
+                                : user.avatar
+                            }
                             alt={user.username}
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span>{(user.username || user.email)?.[0]?.toUpperCase() || 'U'}</span>
+                          <span>
+                            {(user.username ||
+                              user.email)?.[0]?.toUpperCase() || "U"}
+                          </span>
                         )}
                       </div>
                       {/* Online indicator */}
@@ -294,7 +368,9 @@ export default function AuthSidebar({ onItemClick }) {
                       <h3 className="font-bold text-white truncate text-lg">
                         {user.full_name || user.username || "User"}
                       </h3>
-                      <p className="text-xs text-gray-400 truncate">@{user.username}</p>
+                      <p className="text-xs text-gray-400 truncate">
+                        @{user.username}
+                      </p>
 
                       {/* Primary Rank Badge */}
                       {user.primaryRank && (
@@ -323,32 +399,35 @@ export default function AuthSidebar({ onItemClick }) {
                   )}
 
                   {/* Level Progress */}
-                  <div className="mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Trophy className="w-4 h-4 text-yellow-400" />
-                        <span className="text-sm font-medium text-white">
-                          Level {user.level || 1}
-                        </span>
-                      </div>
-                      <span className="text-xs text-gray-500">
-                        {user.xpProgress || 0}/{user.xpNeeded || 100} XP
+                  <div className="mb-4 p-3 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group">
+                    <div className="flex items-center gap-2 mb-2">
+                      <LevelBadge
+                        level={calculateLevel(user.xp || 0) || user.level || 1}
+                        size="sm"
+                      />
+                      <span className="text-sm font-bold text-white">
+                        Level {calculateLevel(user.xp || 0) || user.level || 1}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                      <motion.div
-                        className="h-full rounded-full bg-gradient-to-r from-purple-500 to-blue-500"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${user.xpPercentage || 0}%` }}
-                        transition={{ duration: 1, delay: 0.5 }}
-                      />
-                    </div>
+                    <LevelProgressBar
+                      progress={getLevelProgress(user.xp || 0)}
+                      currentXp={user.xp || 0}
+                      nextLevelXp={getNextLevelXp(
+                        calculateLevel(user.xp || 0) || 1,
+                      )}
+                      className="mb-2"
+                    />
+
                     {/* Streak indicator */}
                     {user.current_streak > 0 && (
                       <div className="flex items-center gap-2 mt-2 text-xs">
-                        <span className="text-orange-400">🔥 {user.current_streak} day streak</span>
+                        <span className="text-orange-400">
+                          🔥 {user.current_streak} day streak
+                        </span>
                         {user.achievements_count > 0 && (
-                          <span className="text-purple-400">🏆 {user.achievements_count}</span>
+                          <span className="text-purple-400">
+                            🏆 {user.achievements_count}
+                          </span>
                         )}
                       </div>
                     )}
@@ -358,21 +437,31 @@ export default function AuthSidebar({ onItemClick }) {
                   <div className="grid grid-cols-2 gap-3">
                     <motion.div
                       className="text-center p-3 rounded-lg bg-white/5 border border-white/10"
-                      whileHover={{ scale: 1.02, borderColor: 'rgba(139, 92, 246, 0.3)' }}
+                      whileHover={{
+                        scale: 1.02,
+                        borderColor: "rgba(139, 92, 246, 0.3)",
+                      }}
                     >
                       <div className="flex items-center justify-center gap-1 mb-1">
                         <MessageSquare className="w-4 h-4 text-purple-400" />
-                        <p className="text-xl font-bold text-white">{user.posts_count || 0}</p>
+                        <p className="text-xl font-bold text-white">
+                          {user.posts_count || 0}
+                        </p>
                       </div>
                       <p className="text-xs text-gray-500">Posts</p>
                     </motion.div>
                     <motion.div
                       className="text-center p-3 rounded-lg bg-white/5 border border-white/10"
-                      whileHover={{ scale: 1.02, borderColor: 'rgba(59, 130, 246, 0.3)' }}
+                      whileHover={{
+                        scale: 1.02,
+                        borderColor: "rgba(59, 130, 246, 0.3)",
+                      }}
                     >
                       <div className="flex items-center justify-center gap-1 mb-1">
                         <Zap className="w-4 h-4 text-blue-400" />
-                        <p className="text-xl font-bold text-white">{user.replies_count || 0}</p>
+                        <p className="text-xl font-bold text-white">
+                          {user.replies_count || 0}
+                        </p>
                       </div>
                       <p className="text-xs text-gray-500">Replies</p>
                     </motion.div>
@@ -383,43 +472,62 @@ export default function AuthSidebar({ onItemClick }) {
 
             {/* Quick Actions */}
             <div className="space-y-2">
-              <Link to={createPageUrl("Profile")} onClick={onItemClick}>
-                <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2">
-                  <User className="w-4 h-4" />
-                  My Profile
-                </NeonButton>
-              </Link>
-              <Link to={createPageUrl("messages")} onClick={onItemClick}>
-                <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2 relative">
-                  <Mail className="w-4 h-4" />
-                  Messages
-                  {unreadMessages > 0 && (
-                    <motion.span
-                      className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[20px] bg-gradient-to-r from-purple-600 to-blue-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-lg"
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 500 }}
-                    >
-                      {unreadMessages > 99 ? '99+' : unreadMessages}
-                    </motion.span>
-                  )}
-                </NeonButton>
-              </Link>
-              <Link to={createPageUrl("edit-profile")} onClick={onItemClick}>
-                <NeonButton variant="secondary" className="w-full flex items-center justify-center gap-2">
-                  <Settings className="w-4 h-4" />
-                  Settings
-                </NeonButton>
-              </Link>
+              <NeonButton
+                variant="secondary"
+                className="w-full flex items-center justify-center gap-2"
+                onClick={(e) => {
+                  navigate(createPageUrl("Profile"));
+                  onItemClick && onItemClick();
+                }}
+              >
+                <User className="w-4 h-4" />
+                My Profile
+              </NeonButton>
+              <NeonButton
+                variant="secondary"
+                className="w-full flex items-center justify-center gap-2 relative"
+                onClick={(e) => {
+                  navigate(createPageUrl("messages"));
+                  onItemClick && onItemClick();
+                }}
+              >
+                <Mail className="w-4 h-4" />
+                Messages
+                {unreadMessages > 0 && (
+                  <motion.span
+                    className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[20px] bg-gradient-to-r from-purple-600 to-blue-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-lg"
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 500 }}
+                  >
+                    {unreadMessages > 99 ? "99+" : unreadMessages}
+                  </motion.span>
+                )}
+              </NeonButton>
+              <NeonButton
+                variant="secondary"
+                className="w-full flex items-center justify-center gap-2"
+                onClick={(e) => {
+                  navigate(createPageUrl("edit-profile"));
+                  onItemClick && onItemClick();
+                }}
+              >
+                <Settings className="w-4 h-4" />
+                Settings
+              </NeonButton>
 
               {/* Admin Panel Link */}
-              {(user.role === 'admin' || user.role === 'moderator') && (
-                <Link to={createPageUrl("admin")} onClick={onItemClick}>
-                  <NeonButton className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400">
-                    <Crown className="w-4 h-4" />
-                    Admin Panel
-                  </NeonButton>
-                </Link>
+              {(user.role === "admin" || user.role === "moderator") && (
+                <NeonButton
+                  className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400"
+                  onClick={(e) => {
+                    navigate(createPageUrl("admin"));
+                    onItemClick && onItemClick();
+                  }}
+                >
+                  <Crown className="w-4 h-4" />
+                  Admin Panel
+                </NeonButton>
               )}
 
               <NeonButton
@@ -443,20 +551,24 @@ export default function AuthSidebar({ onItemClick }) {
                   className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-blue-500 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/30"
                   animate={{
                     boxShadow: [
-                      '0 10px 40px rgba(139, 92, 246, 0.3)',
-                      '0 10px 40px rgba(139, 92, 246, 0.5)',
-                      '0 10px 40px rgba(139, 92, 246, 0.3)'
-                    ]
+                      "0 10px 40px rgba(139, 92, 246, 0.3)",
+                      "0 10px 40px rgba(139, 92, 246, 0.5)",
+                      "0 10px 40px rgba(139, 92, 246, 0.3)",
+                    ],
                   }}
                   transition={{ duration: 2, repeat: Infinity }}
                 >
                   <User className="w-8 h-8 text-white" />
                 </motion.div>
-                <h3 className="text-lg font-bold text-white mb-1">Welcome Back</h3>
-                <p className="text-sm text-gray-400">Sign in to join the community</p>
+                <h3 className="text-lg font-bold text-white mb-1">
+                  Welcome Back
+                </h3>
+                <p className="text-sm text-gray-400">
+                  Sign in to join the community
+                </p>
               </div>
 
-              <NeonButton onClick={() => navigate('/login')} className="w-full">
+              <NeonButton onClick={() => navigate("/login")} className="w-full">
                 Sign In / Register
               </NeonButton>
             </GlassCard>
@@ -496,33 +608,57 @@ export default function AuthSidebar({ onItemClick }) {
             Recent Activity
           </h4>
           <div className="space-y-3">
-            {[
-              { user: "Marcus_RP", action: "created a new topic", time: "2m ago" },
-              { user: "SkyWalker", action: "replied to a post", time: "5m ago" },
-              { user: "NightRider", action: "joined the server", time: "12m ago" },
-            ].map((activity, i) => (
-              <motion.div
-                key={i}
-                className="flex items-start gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.1 }}
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600/50 to-blue-500/50 flex items-center justify-center text-xs font-bold text-white shrink-0">
-                  {activity.user[0]}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-white truncate">
-                    <span className="font-medium text-purple-400">{activity.user}</span>
-                    {" "}{activity.action}
-                  </p>
-                  <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
-                    <Clock className="w-3 h-3" />
-                    {activity.time}
+            {activities.length > 0 ? (
+              activities.slice(0, 5).map((activity, i) => (
+                <motion.div
+                  key={activity.id || i}
+                  onClick={() => {
+                    if (activity.type === "user") {
+                      navigate(`/profile?id=${activity.id}`);
+                    } else if (activity.targetId) {
+                      navigate(`/post?id=${activity.targetId}`);
+                    }
+                    if (onItemClick) onItemClick();
+                  }}
+                  className="flex items-start gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-colors cursor-pointer group"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                >
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600/50 to-blue-500/50 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden border border-white/10 group-hover:border-purple-500/30 transition-colors">
+                    {activity.user?.avatar ? (
+                      <img
+                        src={getAvatarUrl(activity.user.avatar)}
+                        alt={activity.user.username}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (activity.user?.username || "U")[0]?.toUpperCase()
+                    )}
                   </div>
-                </div>
-              </motion.div>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-white truncate">
+                      <span className="font-medium text-purple-400 hover:text-purple-300 transition-colors">
+                        {activity.user?.username || "User"}
+                      </span>{" "}
+                      {activity.action}
+                    </p>
+                    <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
+                      <Clock className="w-3 h-3" />
+                      {activity.time
+                        ? formatDistanceToNow(new Date(activity.time), {
+                            addSuffix: true,
+                          })
+                        : "Just now"}
+                    </div>
+                  </div>
+                </motion.div>
+              ))
+            ) : (
+              <div className="p-4 text-center">
+                <p className="text-xs text-gray-500">No recent activity</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

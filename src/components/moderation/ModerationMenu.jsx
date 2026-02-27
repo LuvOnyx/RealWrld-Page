@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,14 +18,24 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import NeonButton from "@/components/ui/NeonButton";
-import { MoreVertical, Pin, Lock, Edit, Trash2, Shield } from "lucide-react";
+import {
+  MoreVertical,
+  Pin,
+  Lock,
+  Edit,
+  Trash2,
+  Shield,
+  Loader2,
+} from "lucide-react";
+import { createPageUrl } from "@/utils";
 
-export default function ModerationMenu({ post, user, type = "post" }) {
+export default function ModerationMenu({ post, user, type = "post", onEdit }) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === "admin";
   const isAuthor = post?.author_email === user?.email;
 
   if (!isAdmin && !isAuthor) return null;
@@ -38,44 +49,87 @@ export default function ModerationMenu({ post, user, type = "post" }) {
       target_id: targetId,
       target_title: post.title || post.content?.substring(0, 50),
       reason,
-      details: JSON.stringify({ timestamp: new Date().toISOString() })
+      details: JSON.stringify({ timestamp: new Date().toISOString() }),
     });
   };
 
   const pinMutation = useMutation({
     mutationFn: async () => {
-      await base44.entities.ForumPost.update(post.id, { is_pinned: !post.is_pinned });
-      await logAction(post.is_pinned ? 'unpin' : 'pin', 'post', post.id);
+      await base44.entities.ForumPost.pin(post.id);
+      await logAction(post.isPinned ? "unpin" : "pin", "post", post.id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-    }
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+    },
   });
 
   const lockMutation = useMutation({
     mutationFn: async () => {
-      await base44.entities.ForumPost.update(post.id, { is_locked: !post.is_locked });
-      await logAction(post.is_locked ? 'unlock' : 'lock', 'post', post.id);
+      await base44.entities.ForumPost.lock(post.id);
+      await logAction(post.isLocked ? "unlock" : "lock", "post", post.id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-    }
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const entity = type === 'post' ? 'ForumPost' : 'Reply';
+      const entity = type === "post" ? "ForumPost" : "Reply";
       await base44.entities[entity].delete(post.id);
       await logAction(`delete_${type}`, type, post.id, deleteReason);
     },
+    onMutate: async () => {
+      setShowDeleteDialog(false); // Close immediately
+
+      // Optimistic update for posts list
+      await queryClient.cancelQueries(["posts"]);
+      const previousPosts = queryClient.getQueryData(["posts"]);
+
+      if (previousPosts) {
+        queryClient.setQueryData(["posts"], (old) => {
+          if (!old) return old;
+          // Handle both array and paginated response structures if needed,
+          // assuming 'pages' for infinite query or simple array.
+          // Simplified check for array:
+          if (Array.isArray(old)) return old.filter((p) => p.id !== post.id);
+          // If it's infinite query data structure (pages array)
+          if (old.pages) {
+            return {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                posts: page.posts
+                  ? page.posts.filter((p) => p.id !== post.id)
+                  : [],
+              })),
+            };
+          }
+          return old;
+        });
+      }
+
+      return { previousPosts };
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries(['posts']);
-      queryClient.invalidateQueries(['post']);
-      queryClient.invalidateQueries(['replies']);
-      setShowDeleteDialog(false);
-    }
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post"] });
+      queryClient.invalidateQueries({ queryKey: ["replies"] });
+
+      if (type === "post") {
+        navigate(createPageUrl("Discussions"));
+      }
+    },
+    onError: (err, newTodo, context) => {
+      // Rollback if needed
+      if (context?.previousPosts) {
+        queryClient.setQueryData(["posts"], context.previousPosts);
+      }
+      toast.error("Failed to delete");
+      setShowDeleteDialog(true); // Re-open on error
+    },
   });
 
   return (
@@ -86,29 +140,39 @@ export default function ModerationMenu({ post, user, type = "post" }) {
             <MoreVertical className="w-4 h-4 text-gray-400" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="bg-gray-900 border-white/10" align="end">
-          {isAdmin && type === 'post' && (
+        <DropdownMenuContent
+          className="bg-gray-900 border-white/10"
+          align="end"
+        >
+          {isAdmin && type === "post" && (
             <>
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 onClick={() => pinMutation.mutate()}
                 className="text-white hover:bg-white/5 cursor-pointer"
               >
                 <Pin className="w-4 h-4 mr-2" />
-                {post.is_pinned ? 'Unpin' : 'Pin'} Post
+                {post.isPinned ? "Unpin" : "Pin"} Post
               </DropdownMenuItem>
-              <DropdownMenuItem 
+              <DropdownMenuItem
+                onClick={() => onEdit && onEdit(post)}
+                className="text-white hover:bg-white/5 cursor-pointer"
+              >
+                <Edit className="w-4 h-4 mr-2" />
+                Edit Post
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 onClick={() => lockMutation.mutate()}
                 className="text-white hover:bg-white/5 cursor-pointer"
               >
                 <Lock className="w-4 h-4 mr-2" />
-                {post.is_locked ? 'Unlock' : 'Lock'} Thread
+                {post.isLocked ? "Unlock" : "Lock"} Thread
               </DropdownMenuItem>
               <DropdownMenuSeparator className="bg-white/10" />
             </>
           )}
-          
+
           {(isAdmin || isAuthor) && (
-            <DropdownMenuItem 
+            <DropdownMenuItem
               onClick={() => setShowDeleteDialog(true)}
               className="text-red-400 hover:bg-red-500/10 cursor-pointer"
             >
@@ -126,7 +190,8 @@ export default function ModerationMenu({ post, user, type = "post" }) {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-gray-400">
-              This action cannot be undone. The {type} will be permanently deleted.
+              This action cannot be undone. The {type} will be permanently
+              deleted.
             </p>
             {isAdmin && (
               <div>
@@ -141,14 +206,26 @@ export default function ModerationMenu({ post, user, type = "post" }) {
               </div>
             )}
             <div className="flex justify-end gap-3">
-              <NeonButton variant="secondary" onClick={() => setShowDeleteDialog(false)}>
+              <NeonButton
+                variant="secondary"
+                onClick={() => setShowDeleteDialog(false)}
+                disabled={deleteMutation.isPending}
+              >
                 Cancel
               </NeonButton>
-              <NeonButton 
+              <NeonButton
                 onClick={() => deleteMutation.mutate()}
-                className="bg-red-600 hover:bg-red-700"
+                className="bg-red-600 hover:bg-red-700 flex items-center gap-2"
+                disabled={deleteMutation.isPending}
               >
-                Delete
+                {deleteMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete"
+                )}
               </NeonButton>
             </div>
           </div>
